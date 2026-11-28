@@ -10,6 +10,41 @@ Cosense で執筆 → Cloudflare Workers Static Assets または GitHub Pages �
 >
 > **ライブ例**: 公式ドキュメントサイト自身が cosense-site-kit で生成されています — <https://shinyaoguri.github.io/cosense-site-kit/> （データソース: <https://scrapbox.io/cosense-site-kit/>、設定: [site/](site/)）
 
+## はじめる
+
+**サイトを作りたいだけなら、このリポジトリを clone する必要はありません。** スターターテンプレート [cosense-theme-default](https://github.com/shinyaoguri/cosense-theme-default) から自分のリポジトリを作るのが最短で、ブラウザだけ・コードの編集なしで公開まで進めます。
+
+**[→ テンプレートから新しいリポジトリを作る（Use this template）](https://github.com/shinyaoguri/cosense-theme-default/generate)**
+
+流れは次の 4 ステップです（所要 5〜10 分。画面ごとの詳しい手順は[テンプレートの README](https://github.com/shinyaoguri/cosense-theme-default#readme) が正本です）:
+
+1. **Use this template** で自分のリポジトリを作る（GitHub Pages を無料で使うなら Public）
+2. **Settings → Secrets and variables → Actions → Variables** に `COSENSE_PROJECT`（公開 Cosense プロジェクト名）を登録
+3. **Settings → Pages → Source** を「GitHub Actions」に変更
+4. **Actions → Build and deploy → Run workflow** で初回ビルド。以降は 1 日 2 回の cron が自動で再ビルド
+
+あとは Cosense で公開したいページに `#publish` を付けるだけです（[ページの公開制御](#ページの公開制御)）。
+
+手元で見た目を調整しながら開発したい場合は、作ったリポジトリを clone するか、テンプレートを degit で取得します（Node.js 20 以上）:
+
+```bash
+npx degit shinyaoguri/cosense-theme-default my-site
+cd my-site
+npm install
+COSENSE_PROJECT=<公開 Cosense プロジェクト名> npm run dev   # http://localhost:4321
+```
+
+### 目的別の読み先
+
+| やりたいこと | 読む場所 |
+|---|---|
+| Cosense からサイトを作って公開する | [テンプレート](https://github.com/shinyaoguri/cosense-theme-default)（上の 4 ステップ） |
+| どのページを・どう出すかを Cosense 側で決める | [ページの公開制御](#ページの公開制御) / [公開日・更新日](#公開日更新日の指定) / [`.site` ページ](#site-ページ) / [ページテンプレート](#ページテンプレート) |
+| 見た目を変える・テーマを作る | [スキン（preset）](#スキンpreset) / [テーマのカスタマイズ](#テーマのカスタマイズnpm-import-と-vendored) / [docs/THEMES.md](docs/THEMES.md) |
+| 既存の Astro プロジェクトに後付けする | [高度な使い方](#高度な使い方cosense-site-を直接呼ぶ) / [`cosense.config.ts`](#cosenseconfigts) |
+| Cloudflare Workers に出す・配信設定を変える | [デプロイ](#デプロイ) |
+| このリポジトリ（フレームワーク本体）を開発する | [CONTRIBUTING.md](CONTRIBUTING.md) |
+
 ## できること
 
 - **Cosense を CMS として使う**。`#publish` を付けたページだけがサイトのルートになります。
@@ -19,22 +54,6 @@ Cosense で執筆 → Cloudflare Workers Static Assets または GitHub Pages �
 - **`doctor` コマンド**。ナビの参照切れ・内部リンク切れ・draft タグの漏れ・公開ページ 0 件などを公開前に検出します。
 - **SEO・共有・フィードを自動生成**。各ページに OpenGraph / Twitter Card / canonical / JSON-LD を出力し、`/sitemap.xml`・`/robots.txt`・`/feed.xml`（RSS 2.0、posts タグ）も自動で配信します。
 - **404 ページも自動**。存在しない URL 用の 404 ページ（`dist/404.html`）を同梱します。基本的に設定は不要で、GitHub Pages はそのまま、Cloudflare も `deploy init` が生成する設定で配信します（詳細は[デプロイ](#デプロイ)）。
-- **ゼロから動くサイトまで最短**。GitHub「Use this template」または `npx degit shinyaoguri/cosense-theme-default my-site` で、そのまま立ち上がるサイトが手に入ります。
-
-## クイックスタート
-
-```bash
-# ブラウザだけ: GitHub で cosense-theme-default を「Use this template」
-# CLI: degit で雛形を取得（.git なしで取得 → 自分のものとして開始）
-npx degit shinyaoguri/cosense-theme-default my-site
-cd my-site
-# cosense.config.ts を編集: source.project（公開 Cosense プロジェクト名）と site.title / site.baseUrl
-npm install
-npm run fetch         # Cosense からページを取得 → .cosense-cache/
-npm run dev           # http://localhost:4321
-```
-
-テーマは npm パッケージ `@cosense-site-kit/theme-default` として読み込まれます（`astro.config.ts` の `themeDefault()`）。テーマ本体は取得先に同梱されないので、`npm update` でテーマとフレームワークの改善をそのまま取り込めます。見た目は `themeDefault({ ... })` のオプション（`nav` / `siteTitle` / `copyright` / `search` や、配色を差し替える `preset`）と CSS 変数で調整します。別のテーマに切り替えるときは `astro.config.ts` の import をそのテーマパッケージに差し替えます。
 
 ## ページの公開制御
 
@@ -46,7 +65,7 @@ npm run dev           # http://localhost:4321
 | `#draft` / `#private` / `#internal` | `#publish` があっても除外（`publish.excludeTags`）。`[draft]` のブラケット形式でも除外される |
 | `#slug/research` | URL スラッグを明示指定。無指定の場合はタイトルから生成 |
 | `#post`（変更可） | `/posts` フィードとホームの「Recent posts」に表示。タグ名は `.site` の YAML で指定 |
-| `#template/profile` | このページを `profile` テンプレートで描画。詳細は[テンプレート](#テンプレート) |
+| `#template/profile` | このページを `profile` テンプレートで描画。詳細は[ページテンプレート](#ページテンプレート) |
 | `#published/2024-04-01` | 公開日を明示指定。無指定なら Cosense の作成日。詳細は[公開日・更新日](#公開日更新日の指定) |
 | `#updated/2026-06-06` | 更新日を明示指定。無指定なら Cosense の更新日。詳細は[公開日・更新日](#公開日更新日の指定) |
 | `#no-date` | このページの公開日・更新日を**表示しない**（About など日付不要なページ向け）。日付データ自体は残るので並び順・フィード・sitemap には引き続き使われる |
@@ -149,7 +168,7 @@ URL を変えたい・旧 URL を生かしたいときは、`.site` の `redirec
 
 何も壊れません。`/` には最近のページ一覧が出て、ナビなし・posts なしで動きます。`.site` ページは完全な **opt-in** です。
 
-## テンプレート
+## ページテンプレート
 
 WordPress のテンプレート階層と同じ発想で、**ページごとに違う見た目**を出せます。URL は `/<slug>` のまま、中身のレンダリングだけテーマが切り替えます。
 
@@ -247,15 +266,11 @@ theme-default は本体同梱（npm）の「ライブラリ型」テーマで、
 
 ### 公式テーマで始める（Use this template）
 
-ブラウザだけで新しいサイトを作れます。公式の出発点は `default` テーマの「動くサイト」リポジトリです。テーマ本体は npm パッケージ `@cosense-site-kit/theme-default` から読み込むので（リポジトリには同梱しません）、`npm update` で改善にそのまま追従できます。リポジトリに置くのは設定（`cosense.config.ts` / `astro.config.ts` / `content.config.ts`）とデプロイ workflow だけ。
+始め方の手順は冒頭の[はじめる](#はじめる)を参照してください。公式の出発点は `default` テーマの「動くサイト」リポジトリです。テーマ本体は npm パッケージ `@cosense-site-kit/theme-default` から読み込むので（リポジトリには同梱しません）、`npm update` で改善にそのまま追従できます。リポジトリに置くのは設定（`cosense.config.ts` / `astro.config.ts` / `content.config.ts`）とデプロイ workflow だけ。
 
 | テーマ | id | リポジトリ | 用途 |
 |---|---|---|---|
 | Default | `default` | [cosense-theme-default](https://github.com/shinyaoguri/cosense-theme-default) | 汎用・ドキュメント・個人サイト |
-
-```bash
-npx degit shinyaoguri/cosense-theme-default my-site
-```
 
 ### テーマのカスタマイズ：npm import と vendored
 
