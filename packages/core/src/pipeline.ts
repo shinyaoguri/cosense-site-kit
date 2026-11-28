@@ -107,7 +107,7 @@ export async function buildIntermediate(opts: BuildIntermediateOptions): Promise
 
   // The source owns normalization (Scrapbox parsing for Cosense), so the
   // pipeline no longer imports source-specific parse code.
-  const normalized = raws.map((raw) => source.normalize(raw));
+  const normalized = raws.map((raw) => source.normalize(raw, { onWarn }));
   opts.onProgress?.({ kind: "normalize", total: normalized.length });
 
   // Separate the site-config page (if any) before the publish filter. It is

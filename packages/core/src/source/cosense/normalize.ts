@@ -23,8 +23,17 @@ function epochSecondsToISO(seconds: number): string {
   return new Date(safe).toISOString();
 }
 
-export function normalizePage(raw: SourcePageRaw, project: string): CosenseSitePage {
+export function normalizePage(
+  raw: SourcePageRaw,
+  project: string,
+  opts: { onWarn?: (message: string) => void } = {},
+): CosenseSitePage {
   const parsed = parseScrapboxText(raw.text, project);
+  if (parsed.unsupported.length > 0) {
+    opts.onWarn?.(
+      `page "${raw.title}": unsupported notation (${parsed.unsupported.join(", ")}) — inline parts kept as raw text, blocks dropped; @cosense-site-kit/core needs updating`,
+    );
+  }
   const links = dedupe([...raw.links, ...parsed.pageLinks]);
 
   return {

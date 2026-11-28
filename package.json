@@ -19,7 +19,8 @@
     "lint": "biome check .",
     "format": "biome format --write .",
     "changeset": "changeset",
-    "release": "npm run build && changeset publish"
+    "release": "npm run build && changeset publish",
+    "test:upstream": "vitest run --config vitest.upstream.config.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.4",

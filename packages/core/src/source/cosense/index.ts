@@ -28,8 +28,8 @@ export function createCosenseSource(opts: CosenseSourceOptions): SiteSource & {
 
     // Scrapbox body → intermediate model. Lives here (not in the pipeline) so
     // the Scrapbox parser stays contained in source/cosense/.
-    normalize(raw: SourcePageRaw) {
-      return normalizePage(raw, project);
+    normalize(raw: SourcePageRaw, opts) {
+      return normalizePage(raw, project, opts);
     },
 
     async list({ signal } = {}) {

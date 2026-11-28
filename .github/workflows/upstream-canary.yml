@@ -1,0 +1,67 @@
+name: Upstream canary
+
+# Detect upstream drift that CI can't see (#216): the live Cosense API quietly
+# dropping a field core consumes, or the Scrapbox parser regressing a notation
+# into plain text. Both degrade the generated site without failing anything,
+# so this runs the network canary (vitest.upstream.config.ts) on a schedule and
+# files an Issue when it breaks — a red scheduled run alone only notifies
+# whoever last edited the cron, and leaves no record.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 2 * * 1"
+
+concurrency:
+  group: upstream-canary
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run test:upstream
+
+  report:
+    needs: canary
+    if: failure()
+    runs-on: ubuntu-latest
+    # Only this job writes, and only to Issues.
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: File or update the tracking Issue
+        run: |
+          gh label create upstream-canary --color D93F0B \
+            --description "Upstream (Cosense API / parser) canary failures" --force
+          number=$(gh issue list --label upstream-canary --state open \
+            --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "再び失敗しました: $RUN_URL"
+          else
+            gh issue create --label upstream-canary \
+              --title "upstream canary が失敗: Cosense API か記法パースの上流変更の疑い" \
+              --body "定期実行の upstream canary が失敗しました: $RUN_URL
+
+          失敗したテスト名で切り分けます (対応手順は CONTRIBUTING の「上流変更の検知」)。
+          - API still returns the optional fields… → Cosense API のレスポンスからフィールドが消えた
+          - every supported notation still parses… → パーサの回帰、または Kitchen sink ページから記法が消えた"
+          fi
