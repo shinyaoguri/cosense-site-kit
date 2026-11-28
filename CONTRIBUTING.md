@@ -37,6 +37,7 @@ npm run build    # 各パッケージを tsup でビルド（dist 生成）
 | `npm run build` | 全パッケージを tsup でビルド |
 | `npm run dev` | 全パッケージを tsup `--watch` |
 | `npm test` / `npm run test:watch` | vitest（純粋ユニット ＋ Astro Container API のレンダリングテスト） |
+| `npm run test:upstream` | 実 Cosense API に当てる上流カナリア（ネットワークあり。`npm test` には含まれない） |
 | `npm run typecheck` | 各パッケージで `tsc --noEmit` |
 | `npm run lint` | `biome check .` |
 | `npm run format` | `biome format --write .` |
@@ -80,6 +81,19 @@ npm run build && npm run preview  # 本番出力（全文検索もここで動�
 - PR がマージされると、次の実行でその Issue を自動で閉じます。
 - 判定と開閉の処理は `scripts/check-stale-release-pr.sh` にあります（テストは `test/release-reminder.test.ts`）。
 - 公開は人の判断に残すため、自動マージはしません。
+
+### `upstream-canary.yml` — 上流変更の検知
+
+Cosense API や記法パーサ（`@progfay/scrapbox-parser`）の変更は、例外を投げずに**緑のまま生成結果だけを劣化させる**ことがあります（[#216](https://github.com/shinyaoguri/cosense-site-kit/issues/216)）。これを 3 段で拾います。
+
+| いつ | 何が拾う | 落ち方 |
+|---|---|---|
+| パーサ更新の PR（dependabot） | `parse/scrapbox.ts` の switch の網羅性チェック（`satisfies never`） | パーサが新しいノード／ブロック型を足すと `npm run typecheck` が落ちる。変換を足して直す |
+| ビルド時（利用者のサイトを含む） | 同じ箇所の実行時フォールバック | 未知のインラインは raw テキストのまま残し（未知ブロックは本文を持たないので捨てる）、`page "X": unsupported notation (…)` を pipeline warning に出す → `cosense-site doctor` に載る |
+| 週次 cron と `workflow_dispatch` | `npm run test:upstream`（`packages/core/test/upstream/*.canary.ts`） | 実 API で dogfood プロジェクトの「Kitchen sink」ページを取得し、core が使う optional フィールドがまだ返るか、期待するノード種別がすべてパースされるかを確かめる。失敗すると `upstream-canary` ラベルの Issue を開く（open のものがあればコメントを足す） |
+
+- カナリアはスナップショット一致でなく「種別の集合が期待を含むか」で見るので、Kitchen sink ページを普通に編集しても鳴りません。**記法の見本をページから消したら `EXPECTED_KINDS` も合わせて**直してください（消したまま放置すると、その記法は検知の対象外になります）。
+- **拾えないもの**: Cosense に新しい記法が増え、パーサも未対応の場合は plain text として返るので、AST からは区別できません。Cosense 側の描画との比較が要るため対象外です。
 
 ## dependabot PR の扱い
 
