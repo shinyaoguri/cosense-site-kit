@@ -1,7 +1,7 @@
 # コントリビューションガイド
 
 cosense-site-kit **本体（フレームワーク）の開発手順・CI 構成・npm 公開フロー**をまとめます。
-フレームワークの使い方は [README](README.md)、テーマ自作の詳細は [docs/THEMES.md](docs/THEMES.md) を参照してください。
+フレームワークの使い方は [README](README.md) と [docs/guide/](docs/guide/)、テーマ自作の詳細は [docs/THEMES.md](docs/THEMES.md) を参照してください。
 
 ## 前提
 
@@ -149,7 +149,7 @@ changeset は**自動では付きません**。リリースしたい変更ごと
 
 - 本プロジェクトは **pre-1.0**。消費側は `^0.2.x` のような caret で依存します。
 - **`^0.2.x` は `0.3.0` を拾いません**（0.x の caret はマイナーで固定されるため）。新機能であっても、消費側へ自動で届けたいなら **patch** bump が安全です（例: collection テンプレ追加時も theme-utils / theme-default を patch にした）。
-- 破壊的変更も pre-1.0 のため in-place で可（[README「スキーマのバージョニング」](README.md) 参照）。`.changeset/config.json` の `updateInternalDependencies: "patch"` により、パッケージ間の依存レンジも自動で更新されます。
+- 破壊的変更も pre-1.0 のため in-place で可（[docs/architecture.md「スキーマのバージョニング」](docs/architecture.md#スキーマのバージョニング) 参照）。`.changeset/config.json` の `updateInternalDependencies: "patch"` により、パッケージ間の依存レンジも自動で更新されます。
 
 ### 公開の前提（初回のみ／設定済み）
 
@@ -159,5 +159,5 @@ changeset は**自動では付きません**。リリースしたい変更ごと
 ## 設計上の約束（PR を出す前に）
 
 - **Cosense API 知識は `core` に閉じ込める** — theme / astro / cli から直接 `fetch()` したり scrapbox-parser 型を import しない。
-- **中間スキーマ（`packages/core/src/schema/v1/`）は公開 API**。変更方針は [README「スキーマのバージョニング」](README.md) を参照。
+- **中間スキーマ（`packages/core/src/schema/v1/`）は公開 API**。変更方針は [docs/architecture.md「スキーマのバージョニング」](docs/architecture.md#スキーマのバージョニング) を参照。
 - ロジックは純粋関数に切り出し `packages/*/test/` に vitest を追加する（`.astro` は薄く保つ）。

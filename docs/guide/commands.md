@@ -1,0 +1,108 @@
+# 設定とコマンド
+
+## `cosense.config.ts`
+
+サイトのリポジトリに置く設定ファイルです。スターターには同梱済みで、Cosense プロジェクト名はリポジトリ変数 `COSENSE_PROJECT` から読むので、ふだんは編集不要です。サイト名などを変えたいときに `site` ブロックを書き換えます。
+
+```ts
+import { defineCosenseSite } from "@cosense-site-kit/core";
+
+export default defineCosenseSite({
+  site: {
+    title: "My Site",
+    description: "...",
+    baseUrl: "https://example.com",
+    lang: "ja",
+    base: "/",                                        // GitHub Pages のサブパス用、例: "/my-site"
+  },
+
+  source: {
+    type: "cosense",
+    project: "your-public-project",
+  },
+
+  publish: {
+    default: "none",                                  // または "all"
+    includeTags: ["publish"],
+    excludeTags: ["draft", "private", "internal"],
+  },
+
+  routing: {
+    slug: "metadata-or-encoded-title",                // または "title" / "encoded-title"
+  },
+
+  siteConfig: {
+    page: ".site",                                    // null にすると機能を無効化
+  },
+
+  deploy: {
+    target: "cloudflare-workers",                     // または "github-pages"
+    schedule: "17 1,13 * * *",                        // 1日2回、毎時00分を避ける
+  },
+});
+```
+
+## 日常の操作（npm scripts）
+
+スターターには npm scripts が用意されているので、ふだんは次のコマンドだけで完結します（内部で Astro と `cosense-site` CLI が動きます。CLI を直接覚える必要はありません）:
+
+| コマンド | 動作 |
+|---|---|
+| `npm run dev` | 開発サーバー（http://localhost:4321）。Cosense から取得して描画 |
+| `npm run build` | Cosense 取得 → `astro build` で `dist/` を生成 |
+| `npm run fetch` | Cosense から取得して `.cosense-cache/` を更新（差分） |
+| `npm run validate` | fetch せずに `cosense.config.ts` を検証・要約 |
+| `npm run doctor` | 公開前診断（publish 結果・リンク切れ・構造参照）。CI ゲート向け |
+
+## doctor
+
+長期運用の観点で最も効くのが `npm run doctor` です。ナビの参照切れ・内部リンク切れ・draft タグの漏れ・公開ページ 0 件などを公開前に検出します。実行例:
+
+```
+Doctor report for "my-project"
+
+  ✓ Pipeline warnings  none
+  ✓ Publish rules produce pages  23 kept, 5 excluded
+  ✓ Site-config page  ".site" parsed successfully
+  ✗ Nav references resolve  1 nav reference(s) point to missing pages
+      · "Contact" is not a published page
+  ✓ Home reference resolves  home.page "Home" found
+  ✓ Featured references resolve  2 featured item(s) all resolve
+  ✓ Posts tag has content  4 page(s) tagged #post
+  ✓ No orphan posts  every #post page is published
+  ✓ Redirect destinations exist  no redirects
+  ⚠ Internal page links resolve  4 broken page link target(s)
+      · "Old Topic" referenced by 2 page(s) ("Notes", "Roadmap")
+  ✓ Template usage  2 templates in use
+      · 20× page
+      · 3× profile
+  ✓ Template mapping titles  1 mapping(s) all resolve
+  ✓ No slug collisions  all slugs unique
+  ✓ No draft leak  no excluded-tag pages published
+
+Summary: 12 ok, 1 warn, 1 fail
+```
+
+`fail` が 1 件でもあれば exit code 1 を返すので、CI に組み込んで公開前ゲートとして使えます（生成される workflow は既定でこのゲートを持ちます。[デプロイ](deploy.md#公開前ゲートdoctor)）。
+
+## 高度な使い方（`cosense-site` を直接呼ぶ）
+
+上記スクリプトの実体は `cosense-site`（`@cosense-site-kit/cli`）です。テンプレートを使うなら意識不要ですが、**既存の Astro プロジェクトに後付けする**・**配信設定を生成し直す**ときだけ直接呼びます:
+
+```
+cosense-site init                 cosense.config.ts の雛形を生成
+cosense-site deploy init          .github/workflows/build.yml と wrangler.jsonc を生成
+                                  （target / schedule は cosense.config.deploy から）
+```
+
+テンプレート（[cosense-theme-default](https://github.com/shinyaoguri/cosense-theme-default) を degit）には config も workflow も同梱済みなので、これらは通常不要です。ほかに `cosense-site fetch --export <file>`（中間モデル全体を JSON 出力）などの細かいフラグもあります。
+
+## fetch キャッシュの仕組み
+
+`.cosense-cache/pages/<shard>/<pageId>.json` に各ページの最新本文を保持します。`cosense-site fetch` は毎回 Cosense の一覧 API を呼んで `updated` タイムスタンプを比較し、変更されたページだけ本文を再取得します。キャッシュは `actions/cache` で CI 実行間にまたがって永続化され、ビルド中にネットワーク障害が起きても直前の cache でビルドを継続できます。
+
+`cosense-site fetch --force` でキャッシュを無視して全件再取得できます。
+
+## dev サーバの鮮度
+
+`npm run dev` 中、パイプライン結果はプロセス内で共有・メモ化されますが、dev では約 30 秒の TTL が付きます。Cosense でページを編集したら、**最大 30 秒後のリロードで反映**されます（再取得は差分 fetch なので速い）。`cosense.config.ts` を編集した場合は、監視対象なので dev サーバが自動で再起動し反映されます。`.site` ページ由来のナビ・サイト構造の変更だけは起動時スナップショットのため、反映には再起動が必要です。なお起動時に Cosense へ到達できなくても失敗はメモ化されないので、回線が復旧すれば次のリロードで自動的に回復します。
