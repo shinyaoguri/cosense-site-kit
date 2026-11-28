@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-このリポジトリ固有の文脈だけを書く。使い方は [README](README.md)、開発手順・リリースフローは
+このリポジトリ固有の文脈だけを書く。使い方は [README](README.md) と [docs/guide/](docs/guide/)、開発手順・リリースフローは
 [CONTRIBUTING](CONTRIBUTING.md)、テーマ自作は [docs/THEMES.md](docs/THEMES.md) が正本なので、
 ここでは繰り返さず**作業前に読むべき場所と、読まないと踏む落とし穴**だけを置く。
 

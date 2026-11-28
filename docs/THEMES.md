@@ -4,6 +4,8 @@ cosense-site-kit のテーマは **Astro Integration の薄いラッパ** です
 
 本ドキュメントは、`theme-default` を読みながら自作するときのリファレンスです。最小実装から始めて、機能を追加していく順で説明します。
 
+テーマを**使う・調整する**だけなら（テンプレートの切り替え・スキン・npm import と vendored の選び方）、先に [テーマとテンプレート](guide/themes.md) を参照してください。
+
 ---
 
 ## 目次
@@ -704,7 +706,7 @@ npx degit <user/repo> my-site
 
 **公式テーマは `default` の 1 つだけ**です（[cosense-theme-default](https://github.com/shinyaoguri/cosense-theme-default)）。「Use this template」または `npx degit shinyaoguri/cosense-theme-default my-site` で取得します。**それ以外のテーマはすべてサードパーティ** — 登録の仕組みはなく、`npx degit <user/repo> my-site` でそのまま取得できます。
 
-theme-default は npm 公開された「ライブラリ型」テーマでもあるので、**テンプレを同梱せず `@cosense-site-kit/theme-default` を import するだけ**でも使えます（`npm update` で改善に追従）。vendored / npm import の選び方は [README の「テーマのカスタマイズ：npm import と vendored」](../README.md#テーマのカスタマイズnpm-import-と-vendored)を参照。自作テーマも、`package.json` の `files` に `src` を含めて npm 公開すれば同じく両モードに対応できます。
+theme-default は npm 公開された「ライブラリ型」テーマでもあるので、**テンプレを同梱せず `@cosense-site-kit/theme-default` を import するだけ**でも使えます（`npm update` で改善に追従）。vendored / npm import の選び方は [テーマとテンプレート の「テーマのカスタマイズ：npm import と vendored」](guide/themes.md#テーマのカスタマイズnpm-import-と-vendored)を参照。自作テーマも、`package.json` の `files` に `src` を含めて npm 公開すれば同じく両モードに対応できます。
 
 **発見**はゆるく運用します。公式リポジトリの README にコミュニティ製テーマへのリンクを並べる程度で十分です（GitHub で「Use this template」を有効化し、リポジトリトピックに `cosense-theme` を付けると見つけやすい）。
 
