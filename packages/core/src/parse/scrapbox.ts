@@ -18,6 +18,13 @@ export interface ParsedPage {
   pageLinks: string[];
   /** Top images encountered (for OGP / thumbnail). */
   images: string[];
+  /**
+   * Parser block/node types this module has no conversion for, deduped.
+   * Non-empty means the upstream parser grew a notation we don't know yet:
+   * inline nodes are kept as their raw text, unknown blocks are dropped.
+   * Surfaced as a pipeline warning so it never degrades silently (#216).
+   */
+  unsupported: string[];
 }
 
 export function parseScrapboxText(text: string, project: string): ParsedPage {
@@ -28,7 +35,8 @@ export function parseScrapboxText(text: string, project: string): ParsedPage {
   const tags: string[] = [];
   const pageLinks: string[] = [];
   const images: string[] = [];
-  const ctx: Context = { project, tags, pageLinks, images };
+  const unsupported: string[] = [];
+  const ctx: Context = { project, tags, pageLinks, images, unsupported };
 
   for (const block of parsed) {
     switch (block.type) {
@@ -53,6 +61,11 @@ export function parseScrapboxText(text: string, project: string): ParsedPage {
       case "line":
         appendLineBlock(block, blocks, ctx);
         break;
+      default:
+        // Compile-time guard: a parser upgrade adding a block type fails
+        // typecheck here. At runtime blocks carry no raw text to fall back to,
+        // so the block is dropped — but recorded, never silently.
+        unsupported.push(unknownType(block satisfies never));
     }
   }
 
@@ -62,7 +75,16 @@ export function parseScrapboxText(text: string, project: string): ParsedPage {
     tags: dedupe(tags),
     pageLinks: dedupe(pageLinks),
     images: dedupe(images),
+    unsupported: dedupe(unsupported),
   };
+}
+
+// The `type` of a value the switch statements believe impossible. Typed as
+// `never` at the call sites so new upstream types are compile errors; read
+// defensively because at runtime it's whatever the parser actually returned.
+function unknownType(value: never): string {
+  const type = (value as { type?: unknown } | null)?.type;
+  return typeof type === "string" ? type : String(type);
 }
 
 interface Context {
@@ -71,6 +93,7 @@ interface Context {
   tags: string[];
   pageLinks: string[];
   images: string[];
+  unsupported: string[];
 }
 
 function appendLineBlock(
@@ -326,8 +349,14 @@ function convertInline(node: SbNode, ctx: Context): InlineNode[] {
         },
       ];
 
-    default:
-      return [{ type: "text", value: "" }];
+    default: {
+      // Compile-time guard: a parser upgrade adding a node type fails
+      // typecheck here. At runtime keep the source text visible instead of
+      // dropping it, and record the type so doctor reports it.
+      ctx.unsupported.push(unknownType(node satisfies never));
+      const raw = (node as { raw?: unknown }).raw;
+      return [{ type: "text", value: typeof raw === "string" ? raw : "" }];
+    }
   }
 }
 

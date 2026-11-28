@@ -2,7 +2,7 @@
 
 ## `cosense.config.ts`
 
-サイトのリポジトリに置く設定ファイルです。スターターには同梱済みなので、ふだん触るのは `source.project` と `site.title` / `site.baseUrl` くらいです。
+サイトのリポジトリに置く設定ファイルです。スターターには同梱済みで、Cosense プロジェクト名はリポジトリ変数 `COSENSE_PROJECT` から読むので、ふだんは編集不要です。サイト名などを変えたいときに `site` ブロックを書き換えます。
 
 ```ts
 import { defineCosenseSite } from "@cosense-site-kit/core";

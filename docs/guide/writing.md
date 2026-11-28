@@ -13,7 +13,7 @@ Cosense のページに付けるタグで、公開の可否・URL・日付・テ
 | `#draft` / `#private` / `#internal` | `#publish` があっても除外（`publish.excludeTags`）。`[draft]` のブラケット形式でも除外される |
 | `#slug/research` | URL スラッグを明示指定。無指定の場合はタイトルから生成（[slug の正規化](#slug-の正規化)） |
 | `#post`（変更可） | `/posts` フィードとホームの「Recent posts」に表示。タグ名は `.site` の YAML（`posts.tag`）で指定 |
-| `#template/profile` | このページを `profile` テンプレートで描画。詳細は[テーマとテンプレート](themes.md#テンプレート) |
+| `#template/profile` | このページを `profile` テンプレートで描画。詳細は[テーマとテンプレート](themes.md#ページテンプレート) |
 | `#published/2024-04-01` | 公開日を明示指定。無指定なら Cosense の作成日（[公開日・更新日](#公開日更新日の指定)） |
 | `#updated/2026-06-06` | 更新日を明示指定。無指定なら Cosense の更新日（[公開日・更新日](#公開日更新日の指定)） |
 | `#no-date` | このページの公開日・更新日を**表示しない**（About など日付不要なページ向け）。日付データ自体は残るので並び順・フィード・sitemap には引き続き使われる |

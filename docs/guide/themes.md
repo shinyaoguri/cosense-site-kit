@@ -12,17 +12,13 @@ theme-default は本体同梱（npm）の「ライブラリ型」テーマで、
 
 ### 公式テーマで始める（Use this template）
 
-ブラウザだけで新しいサイトを作れます。公式の出発点は `default` テーマの「動くサイト」リポジトリです。テーマ本体は npm パッケージ `@cosense-site-kit/theme-default` から読み込むので（リポジトリには同梱しません）、`npm update` で改善にそのまま追従できます。リポジトリに置くのは設定（`cosense.config.ts` / `astro.config.ts` / `content.config.ts`）とデプロイ workflow だけ。
+始め方の手順は [README の「はじめる」](../../README.md#はじめる)を参照してください。公式の出発点は `default` テーマの「動くサイト」リポジトリです。テーマ本体は npm パッケージ `@cosense-site-kit/theme-default` から読み込むので（リポジトリには同梱しません）、`npm update` で改善にそのまま追従できます。リポジトリに置くのは設定（`cosense.config.ts` / `astro.config.ts` / `content.config.ts`）とデプロイ workflow だけ。
 
 | テーマ | id | リポジトリ | 用途 |
 |---|---|---|---|
 | Default | `default` | [cosense-theme-default](https://github.com/shinyaoguri/cosense-theme-default) | 汎用・ドキュメント・個人サイト |
 
-```bash
-npx degit shinyaoguri/cosense-theme-default my-site
-```
-
-## テンプレート
+## ページテンプレート
 
 WordPress のテンプレート階層と同じ発想で、**ページごとに違う見た目**を出せます。URL は `/<slug>` のまま、中身のレンダリングだけテーマが切り替えます。
 

@@ -55,6 +55,8 @@ export interface SiteSource {
    * never has to know the source's format — it just maps `normalize` over the
    * fetched pages. Keeping it on the source (not a pipeline import) is what makes
    * the abstraction real and keeps Cosense knowledge inside source/cosense/.
+   * `onWarn` reports content the source couldn't fully convert (e.g. notation
+   * its parser doesn't know yet) so it degrades visibly, not silently.
    */
-  normalize(raw: SourcePageRaw): CosenseSitePage;
+  normalize(raw: SourcePageRaw, opts?: { onWarn?: (message: string) => void }): CosenseSitePage;
 }

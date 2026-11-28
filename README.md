@@ -16,21 +16,33 @@
 - **SEO・フィードを自動生成** — OpenGraph / Twitter Card / canonical / JSON-LD、`/sitemap.xml`・`/robots.txt`・`/feed.xml`（RSS 2.0）・404 ページ
 - **見た目の切り替え** — ページごとのテンプレートと、ライト / ダークなどのスキン
 
-## クイックスタート
+## はじめる
 
-GitHub で [cosense-theme-default](https://github.com/shinyaoguri/cosense-theme-default) の「Use this template」を押すか、CLI で雛形を取得します。
+**サイトを作りたいだけなら、このリポジトリを clone する必要はありません。** スターターテンプレート [cosense-theme-default](https://github.com/shinyaoguri/cosense-theme-default) から自分のリポジトリを作るのが最短で、ブラウザだけ・コードの編集なしで公開まで進めます。
+
+**[→ テンプレートから新しいリポジトリを作る（Use this template）](https://github.com/shinyaoguri/cosense-theme-default/generate)**
+
+流れは次の 4 ステップです（所要 5〜10 分。画面ごとの詳しい手順は[テンプレートの README](https://github.com/shinyaoguri/cosense-theme-default#readme) が正本です）:
+
+1. **Use this template** で自分のリポジトリを作る（GitHub Pages を無料で使うなら Public）
+2. **Settings → Secrets and variables → Actions → Variables** に `COSENSE_PROJECT`（公開 Cosense プロジェクト名）を登録
+3. **Settings → Pages → Source** を「GitHub Actions」に変更
+4. **Actions → Build and deploy → Run workflow** で初回ビルド。以降は 1 日 2 回の cron が自動で再ビルド
+
+手元で見た目を調整しながら開発したい場合は、作ったリポジトリを clone するか、テンプレートを degit で取得します（Node.js 20 以上）:
 
 ```bash
 npx degit shinyaoguri/cosense-theme-default my-site
 cd my-site
-# cosense.config.ts を編集: source.project（公開 Cosense プロジェクト名）と site.title / site.baseUrl
 npm install
-npm run dev           # http://localhost:4321
+COSENSE_PROJECT=<公開 Cosense プロジェクト名> npm run dev   # http://localhost:4321
 ```
 
 テーマは npm パッケージとして読み込まれるので、`npm update` でフレームワークとテーマの改善をそのまま取り込めます。
 
 ## 基本の使い方
+
+サイトができたら、あとは Cosense 側で書くだけです。
 
 ### 1. ページを公開する
 
@@ -61,7 +73,9 @@ code:site.yaml
 
 使えるフィールドの一覧 → [`.site` ページ](docs/guide/site-page.md)
 
-### 3. 確認して公開する
+### 3. 反映を確かめる
+
+Cosense の変更は次回の cron ビルド（1 日 2 回）で公開されます。すぐ反映したいときは **Actions → Run workflow** で手動実行します。手元では次のコマンドを使います。
 
 | コマンド | 動作 |
 |---|---|
@@ -69,19 +83,17 @@ code:site.yaml
 | `npm run doctor` | 公開前の診断（リンク切れ・参照切れなど） |
 | `npm run build` | `dist/` に静的サイトを生成 |
 
-GitHub に push すれば、同梱の workflow が 1 日 2 回ビルドして公開します。GitHub Pages なら **Settings → Pages → Source** を "GitHub Actions" にするだけです → [デプロイ](docs/guide/deploy.md)
+## 目的別の読み先
 
-## ドキュメント
-
-| ガイド | 内容 |
+| やりたいこと | 読む場所 |
 |---|---|
-| [Cosense での書き方](docs/guide/writing.md) | 公開タグ、公開日・更新日、URL（slug） |
-| [`.site` ページ](docs/guide/site-page.md) | ナビ・ホーム・posts・favicon・リダイレクトの宣言 |
-| [テーマとテンプレート](docs/guide/themes.md) | テンプレートの切り替え、スキン、npm import と vendored、サードパーティテーマ |
-| [設定とコマンド](docs/guide/commands.md) | `cosense.config.ts`、npm scripts、doctor、CLI、キャッシュ |
-| [デプロイ](docs/guide/deploy.md) | GitHub Pages / Cloudflare、404、セキュリティヘッダー |
-| [テーマを自作する](docs/THEMES.md) | テーマ作者向けの完全ガイド |
-| [アーキテクチャ](docs/architecture.md) | データの流れ、中間スキーマとバージョニング |
+| どのページを・どう出すかを Cosense 側で決める | [Cosense での書き方](docs/guide/writing.md)（公開タグ・日付・URL）/ [`.site` ページ](docs/guide/site-page.md)（ナビ・ホーム・リダイレクト） |
+| 見た目を変える | [テーマとテンプレート](docs/guide/themes.md)（ページテンプレート・スキン・npm import と vendored） |
+| テーマを作る | [docs/THEMES.md](docs/THEMES.md) |
+| 既存の Astro プロジェクトに後付けする・設定を細かく変える | [設定とコマンド](docs/guide/commands.md)（`cosense.config.ts`・doctor・CLI） |
+| Cloudflare Workers に出す・配信設定を変える | [デプロイ](docs/guide/deploy.md)（404・セキュリティヘッダー含む） |
+| 仕組みを知る | [アーキテクチャ](docs/architecture.md)（データの流れ・中間スキーマ） |
+| このリポジトリ（フレームワーク本体）を開発する | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ## パッケージ構成
 
