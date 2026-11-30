@@ -85,15 +85,22 @@ program
   .option("--config <file>", "Path to cosense.config.{ts,js,mjs}")
   .option("--cache-dir <dir>", "Cache directory (default .cosense-cache)")
   .option("--force", "Ignore cache and refetch everything")
-  .action(async (opts: { config?: string; cacheDir?: string; force?: boolean }) => {
-    const code = await runDoctorCmd({
-      cwd: process.cwd(),
-      configFile: opts.config,
-      cacheDir: opts.cacheDir,
-      force: opts.force,
-    });
-    if (code !== 0) process.exit(code);
-  });
+  .option(
+    "--report <dir>",
+    "Also write health.json / health.md to this directory (for a notification step)",
+  )
+  .action(
+    async (opts: { config?: string; cacheDir?: string; force?: boolean; report?: string }) => {
+      const code = await runDoctorCmd({
+        cwd: process.cwd(),
+        configFile: opts.config,
+        cacheDir: opts.cacheDir,
+        force: opts.force,
+        reportDir: opts.report,
+      });
+      if (code !== 0) process.exit(code);
+    },
+  );
 
 const deploy = program.command("deploy").description("Deploy configuration helpers");
 deploy
