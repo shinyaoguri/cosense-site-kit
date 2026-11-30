@@ -15,6 +15,17 @@
 
 生成される workflow は fetch と build の間で `cosense-site doctor` を実行します。doctor は `fail` が 1 件でもあれば exit 1 でデプロイを止め、`warn` だけなら止めません（exit code の契約どおり）。ナビ参照切れ・リンク切れなどが壊れたまま公開されるのを既定で防ぎます。止めたくない運用では `deploy init --no-doctor` で外せます。**この機能より前に生成した既存サイト**は `deploy init --force` で再生成するとゲートが入ります。
 
+### 取り込みの異常の見え方
+
+GitHub Actions の中で `cosense-site fetch` / `cosense-site doctor` を実行すると、見つかった問題が実行ページに出ます（ワークフローの権限は要りません）:
+
+- **注釈（Annotations）**: 実行ページの上部に、警告は ⚠️、公開を止めた問題と取り込みの失敗は ❌ として 1 件ずつ並びます
+- **Summary**: 同じページの Summary に、何が起きたか・自分で Cosense 側で直せるものか（リンク切れ・`.site` の設定など）、フレームワーク側の問題か（`unsupported notation` = 未対応の記法）・どう直すかを日本語で書きます。リンク切れなどの詳細もここに並びます
+
+ビルドが失敗（赤）した場合は、GitHub の既定の通知メールも届きます。一方で警告は、ビルドが成功したまま（緑）で出るのでメールは届きません。ときどき Actions タブの実行結果を開いて確認してください。リポジトリに Issue を立てて知らせる仕組みは [#222](https://github.com/shinyaoguri/cosense-site-kit/issues/222) で進めています。
+
+`doctor --report <dir>` を付けると、同じ内容を `<dir>/health.json`（`status` は `ok` / `warn` / `fail` / `crashed`。ほかに問題の組み合わせを表す `fingerprint`）と `<dir>/health.md` にも書き出します。後続のステップで通知に使うためのものです。
+
 ### 依存のインストール
 
 `package-lock.json` がコミットされていれば `npm ci`（lockfile どおりに固定）、無ければ `npm install`（cron のたびに範囲内の最新版を取り込む）を実行します。雛形は最新のフレームワークを追うため lockfile を gitignore しています。ビルドを再現可能にしたい場合は lockfile をコミットしてください。また checkout は `persist-credentials: false` なので、ビルド中のスクリプトから `GITHUB_TOKEN` は読めません。**以前に生成した既存サイト**は `deploy init --force` で再生成すると取り込めます。

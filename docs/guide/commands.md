@@ -85,6 +85,8 @@ Summary: 12 ok, 1 warn, 1 fail
 
 `fail` が 1 件でもあれば exit code 1 を返すので、CI に組み込んで公開前ゲートとして使えます（生成される workflow は既定でこのゲートを持ちます。[デプロイ](deploy.md#公開前ゲートdoctor)）。
 
+GitHub Actions の中で実行すると、問題を実行ページの注釈と Summary にも日本語の直し方付きで出します。`--report <dir>` で `health.json` / `health.md` を書き出せます（[取り込みの異常の見え方](deploy.md#取り込みの異常の見え方)）。
+
 ## 高度な使い方（`cosense-site` を直接呼ぶ）
 
 上記スクリプトの実体は `cosense-site`（`@cosense-site-kit/cli`）です。テンプレートを使うなら意識不要ですが、**既存の Astro プロジェクトに後付けする**・**配信設定を生成し直す**ときだけ直接呼びます:
