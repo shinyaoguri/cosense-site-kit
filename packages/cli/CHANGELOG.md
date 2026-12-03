@@ -1,17 +1,27 @@
 # @cosense-site-kit/cli
 
+## 0.1.15
+
+### Patch Changes
+
+- 66a3bad: GitHub Actions の中で `fetch` / `doctor` を実行すると、取り込みの警告・公開を止めた問題・取り込みの失敗を、実行ページの注釈と Job Summary に日本語の直し方付きで出すようにしました（ワークフローの変更は不要）。`doctor --report <dir>` で `health.json` / `health.md` を書き出せます。
+- Updated dependencies [4c3666d]
+  - @cosense-site-kit/core@0.4.8
+
 ## 0.1.14
 
 ### Patch Changes
 
 - cab0bd6: Cosense 由来の文字列（ページタイトル、`.site` の YAML エラー、警告）をログに出す前に、改行と制御文字をエスケープするようにしました。複数行の値で CI ログの行頭に `::warning::` などのワークフローコマンドが置かれたり、ANSI エスケープで端末の表示が偽装されたりするのを防ぎます。エスケープには core の `escapeForLog` を使います。
-  
+
   astro 統合に `imageRemotePatterns` オプションを追加しました。`<Image>` がビルド時に取得できるリモート画像のホストを絞れます。既定値はこれまでどおりで、https のホストをすべて許可します。
+
 - bd98cae: `deploy init` が生成するワークフローのサプライチェーン面を強化しました。`--force` で再生成すると、次の 3 点が取り込まれます。
-  
+
   - Cloudflare 向けは build と deploy を別ジョブに分けました。依存をインストールするジョブに `CLOUDFLARE_API_TOKEN` を渡さず、deploy ジョブは checkout も依存インストールもしないまま `npx wrangler@4 deploy` を実行します。`cloudflare/wrangler-action` は使わなくなりました。
   - install は `package-lock.json` があれば `npm ci`、無ければ `npm install` を実行します。
   - checkout は `persist-credentials: false` にしました。
+
 - Updated dependencies [3080462]
 - Updated dependencies [cab0bd6]
 - Updated dependencies [3eb17a9]
@@ -22,7 +32,7 @@
 ### Patch Changes
 
 - 240797e: `deploy init --target github-pages` が生成する workflow の build ジョブに `pages: read` を付与。`actions/configure-pages` は build ジョブで `GET /repos/{owner}/{repo}/pages` を叩くため、`contents: read` だけだと `Resource not accessible by integration` で 403 になり、build が落ちて deploy が skip される環境があった。書き込み権限と OIDC トークンは deploy ジョブのままなので最小権限は保たれる。
-  
+
   既に生成済みの workflow には届かないので、踏んでいるサイトは `cosense-site deploy init --target github-pages --force` で再生成するか、build ジョブの `permissions:` に `pages: read` を 1 行足す。
 
 ## 0.1.12
