@@ -56,14 +56,20 @@ describe("the Version Packages PR gets the required checks", () => {
     job.steps.some((s) => /\bgh workflow run ci\.yml\b/.test(s.run ?? "")),
   );
 
+  const dispatcher = (): Job => {
+    const entry = dispatchers[0];
+    if (!entry) throw new Error("no release.yml job runs `gh workflow run ci.yml`");
+    return entry[1];
+  };
+
   it("release.yml dispatches ci.yml after the release job", () => {
     expect(dispatchers.map(([name]) => name)).toHaveLength(1);
-    const [, job] = dispatchers[0];
+    const job = dispatcher();
     expect([job.needs].flat()).toContain("release");
   });
 
   it("dispatches on the PR number the changesets step reports", () => {
-    const [, job] = dispatchers[0];
+    const job = dispatcher();
     const env = job.steps.flatMap((s) => Object.values(s.env ?? {})).join(" ");
     expect(env).toContain("needs.release.outputs.pr-number");
     const releaseJob = release.jobs.release as Job & { outputs?: Record<string, string> };
@@ -71,7 +77,7 @@ describe("the Version Packages PR gets the required checks", () => {
   });
 
   it("the dispatching job can start a workflow and nothing more", () => {
-    const [, job] = dispatchers[0];
+    const job = dispatcher();
     const { actions, ...rest } = job.permissions ?? {};
     expect(actions).toBe("write");
     for (const [scope, level] of Object.entries(rest)) {
