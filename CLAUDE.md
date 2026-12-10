@@ -20,7 +20,10 @@ npm workspaces のモノレポで、`packages/*` を npm 公開し、`site/` は
 | `npm run lint` | `biome check .` |
 
 CI (`ci.yml`) の `check` ジョブがこの 4 つを順に流す。**PR で走る必須チェックは `check` だけ**
-（`build.yml` は cron/手動専用、CodeQL は skipping）。
+（`build.yml` は cron/手動専用、CodeQL は skipping）。必須はルールセット
+（`.github/rulesets/main-protection.json`）で強制され、`main` へは `check` が通った PR からしか入らない。
+`GITHUB_TOKEN` で作られる「chore: version packages」PR には `pull_request` の CI が走らないので、
+`release.yml` の `dispatch-ci` が `ci.yml` を起動して `check` を付ける（CONTRIBUTING の CI 構成）。
 
 ## 踏みやすい落とし穴
 

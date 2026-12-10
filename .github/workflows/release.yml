@@ -48,6 +48,9 @@ jobs:
   release:
     needs: verify
     runs-on: ubuntu-latest
+    outputs:
+      # Set when this run opened or updated the Version Packages PR.
+      pr-number: ${{ steps.changesets.outputs.pr-number }}
     permissions:
       contents: write # push the "Version Packages" commit + tags
       pull-requests: write # open/update the Version Packages PR
@@ -83,6 +86,7 @@ jobs:
       # consumed, versions bumped — the next run finds no changesets and runs
       # `publish` instead, publishing to npm and tagging the release.
       - name: Version or publish
+        id: changesets
         # SHA-pinned (not the movable `v2` tag): this job can publish to npm, so
         # a hijacked tag must not be able to run arbitrary code here. Bump the
         # SHA (and the version comment) deliberately; dependabot updates SHA pins.
@@ -105,3 +109,27 @@ jobs:
           # only channel. No npm token anywhere: auth comes from OIDC trusted
           # publishing (`id-token: write` above).
           github-token: ${{ secrets.GITHUB_TOKEN }}
+
+  # The Version Packages PR is opened with GITHUB_TOKEN, and events from that
+  # token never trigger pull_request workflows — so the PR would never get the
+  # `check` run that main's ruleset requires, and could not be merged. A
+  # workflow_dispatch is the one event GITHUB_TOKEN may start: run ci.yml on the
+  # PR's branch so its `check` lands on the PR head commit. No checkout, no
+  # install, no third-party code; only permission to start a workflow.
+  dispatch-ci:
+    needs: release
+    if: needs.release.outputs.pr-number != ''
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write # start ci.yml via workflow_dispatch
+      contents: read
+      pull-requests: read # look up the PR's head branch
+    steps:
+      - name: Run CI on the Version Packages PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.release.outputs.pr-number }}
+        run: |
+          head=$(gh pr view "$PR_NUMBER" --json headRefName --jq .headRefName)
+          gh workflow run ci.yml --ref "$head"

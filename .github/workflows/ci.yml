@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The "chore: version packages" PR is opened with GITHUB_TOKEN, which never
+  # triggers pull_request workflows, so release.yml's dispatch-ci job starts
+  # this workflow on that PR's branch instead. Its `check` run lands on the PR
+  # head commit and satisfies the required check (.github/rulesets/main-protection.json).
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}

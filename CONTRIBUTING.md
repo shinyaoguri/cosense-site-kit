@@ -58,6 +58,17 @@ npm run build && npm run preview  # 本番出力（全文検索もここで動�
 
 ## CI 構成（`.github/workflows/`）
 
+### `ci.yml` と main のルールセット — 必須チェック
+
+- **トリガ**: PR、`main` への push、`workflow_dispatch`。`check` ジョブが build → test → lint → typecheck を流す。
+- `main` は **ルールセット**（[`.github/rulesets/main-protection.json`](.github/rulesets/main-protection.json)）で守られており、`check` が通った PR を squash でしかマージできない（直接 push・force push・削除も不可）。`gh pr merge --auto` は `check` の完了を待つ。
+- 「chore: version packages」PR は `GITHUB_TOKEN` で作られるため、`pull_request` のワークフローが起動しない。そこで `release.yml` の `dispatch-ci` ジョブが、その PR のブランチに対して `ci.yml` を `workflow_dispatch` で起動し、必須チェックを満たす（[#238](https://github.com/shinyaoguri/cosense-site-kit/issues/238)）。必須チェックの名前と dispatch が外れていないかは `test/required-checks.test.ts` が検査する。
+- ルールセットの変更は定義ファイルを直してから GitHub へ反映する（作成は初回のみ。更新は既存の ID に PUT）:
+  ```bash
+  gh api repos/shinyaoguri/cosense-site-kit/rulesets --jq '.[] | "\(.id) \(.name)"'
+  gh api -X PUT repos/shinyaoguri/cosense-site-kit/rulesets/<id> --input .github/rulesets/main-protection.json
+  ```
+
 ### `build.yml` — ドキュメントサイトのデプロイ
 
 - **トリガ**: 手動（`workflow_dispatch`）＋ cron（1日2回）。**push では走りません**。
@@ -115,16 +126,16 @@ security update だけは例外で、`npm_and_yarn group across N directories` �
 
 ## リリース / npm 公開フロー（changesets）
 
-公開は **`npm publish` を手で叩きません**。`changeset を書く → main に push → 自動 PR をマージ` の3手で CI が公開します。
+公開は **`npm publish` を手で叩きません**。`changeset を書く → PR を main にマージ → 自動 PR をマージ` の3手で CI が公開します。
 
-1. 変更を実装してコミット（ブランチ運用でも `main` 直でも可）。
+1. 変更をブランチで実装してコミット（`main` へは PR 経由でしか入れられない）。
 2. **changeset を追加**:
    ```bash
    npx changeset
    ```
    対象パッケージ・bump 種別（major/minor/patch）・要約を選ぶと `.changeset/*.md` が生成されます（フォーマットは単純なので、ファイルを直接書いても構いません）。
-3. changeset をコミットして `main` に push。
-4. CI が「**chore: version packages**」PR を自動作成（バージョン上げ＋CHANGELOG）。
+3. changeset をコミットし、PR を `main` にマージ。
+4. CI が「**chore: version packages**」PR を自動作成（バージョン上げ＋CHANGELOG）。この PR の `check` は `dispatch-ci` が起動する。
 5. **その PR をマージ** → CI が npm へ公開（OIDC）＋ git タグ。
 6. 消費側（例: `~/Repos/shinyaoguri.com`）は caret 指定なので、次の `npm install` / CI ビルドで新バージョンを自動取得します。
 
