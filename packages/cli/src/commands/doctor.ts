@@ -14,6 +14,8 @@ export interface DoctorOptions {
   force?: boolean;
   /** Write health.json / health.md here for a later notify step (#222). */
   reportDir?: string;
+  /** Fail (exit 1) instead of warn when site data is found in the repository (#240). */
+  strictRepoContent?: boolean;
   /** Defaults to process.env; injectable for tests. */
   env?: Env;
 }
@@ -53,8 +55,11 @@ export async function runDoctorCmd(opts: DoctorOptions): Promise<number> {
     cacheDir: opts.cacheDir,
     force: opts.force,
   });
-  // Repository-side check (#236): warn-only, so report.ok stays as core set it.
-  report.checks.push(await inspectRepoContent(opts.cwd));
+  // Repository-side check (#236). It warns by default, leaving report.ok as
+  // core set it; with --strict-repo-content (#240) a finding fails the run.
+  const repoContent = await inspectRepoContent(opts.cwd, { strict: opts.strictRepoContent });
+  report.checks.push(repoContent);
+  if (repoContent.status === "fail") report.ok = false;
 
   // Before the console output and regardless of outcome: a crashed pipeline is
   // exactly the case the report files and the Job Summary exist for.

@@ -88,10 +88,14 @@ Summary: 13 ok, 1 warn, 1 fail
 
 - `src/pages/` の下のページ本文（`.md` / `.mdx` / `.markdown` / `.mdoc` / `.html`）
 - `src/content/` の下のファイル
-- `src/` の下のデータファイル（`.json` / `.yaml` / `.yml` / `.csv` / `.toml`）
+- `src/` と `theme/`（vendored テーマの置き場）の下の Markdown（`.md` / `.mdx` / `.markdown` / `.mdoc`）
+- `src/` と `theme/` の下のデータファイル（`.json` / `.yaml` / `.yml` / `.csv` / `.toml`）
 - `src/content.config.*` が `astro/loaders`（`glob` / `file` ローダー）を使っている
+- `src/content.config.*` に `cosenseLoader` で読み込まないコレクションがある（`defineCollection` の数が `cosenseLoader` の数より多い）
 
 `.astro` や `.ts` などのコードは対象外なので、テーマを vendored で持ち込んでも警告は出ません。`warn` なので公開は止まりません。意図して置いているファイルなら無視して構いません（判断の経緯は [ADR 0007](../decisions/0007-site-data-lives-in-cosense-doctor-check.md)）。
+
+この原則を CI で守らせたいテンプレートやサイトは、`cosense-site doctor --strict-repo-content` で実行します。この検査だけが `warn` ではなく `fail` になり、exit code 1 で止まります。ほかの検査の重さは変わりません。
 
 `fail` が 1 件でもあれば exit code 1 を返すので、CI に組み込んで公開前ゲートとして使えます（生成される workflow は既定でこのゲートを持ちます。[デプロイ](deploy.md#公開前ゲートdoctor)）。
 
