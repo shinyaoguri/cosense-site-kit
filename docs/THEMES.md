@@ -228,6 +228,8 @@ import {
   hasTag,             // (tags, tag) => boolean — 大文字小文字を無視して照合
   isPublicTag,        // (name) => boolean — /tags/<name> に出すべきか
   isHiddenTag,        // (name) => boolean — publish/draft 等の制御タグ
+  tagSlug,            // (name) => string — /tags/<slug> の slug (小文字化)
+  groupByTag,         // (items, tagsOf) => { slug, label, items }[] — タグページの元
   buildSitemap,       // (urls) => sitemap.xml 本文
   buildRssFeed,       // (opts) => RSS 2.0 本文
   buildRobotsTxt,     // (opts) => robots.txt 本文
@@ -247,6 +249,7 @@ import PageMeta from "@cosense-site-kit/theme-utils/components/PageMeta.astro";
 | `pageMetaDates({ tags, publishedAt, modifiedAt, show })` | 日付行に**何を出すか**の判定（`#no-date` の尊重、更新日は公開日と違う日のときだけ）。日付行を自作するときはこれを通す。マークアップごと任せられるなら `<PageMeta>` の方が安全 |
 | `hasTag(tags, tag)` | タグの有無を**大文字小文字を無視して**判定。`.site` の `posts.tag` など著者が設定したタグの照合は必ずこれを使う |
 | `isPublicTag` / `isHiddenTag` | inline rendering で `#publish` 等の制御タグを非表示にし、`template/<name>` 等の名前空間付きタグや、URL の 1 セグメントにできない名前（`..`・`100%`・`a?b` など、core の `isSafePathSegment` で判定）のタグは tag chip だけ抑制する。`/tags/[tag]` のルートを作るときも、このフィルタを通すこと（通さないとビルドが落ちる） |
+| `tagSlug(name)` / `groupByTag(items, tagsOf)` | タグページの URL と束ね方。Cosense は `#Post` と `#post` を同じタグとして扱うので、`/tags/<slug>` の slug は `tagSlug()` で小文字にそろえ、リンクは `path(\`tags/${tagSlug(name)}\`)` で組む。`groupByTag()` は `isPublicTag` を通ったタグを表記違いごと 1 つに束ね、見出し用の `label`（最も多い表記。同数なら先に出た表記）と `items`（各 1 回・入力順）を返す。`/tags/[tag]` の `getStaticPaths` と sitemap はこれを使う（生の表記でまとめると一覧が 2 つに割れ、macOS など大文字小文字を区別しないファイルシステムでは出力が衝突して片方が消える。[#232](https://github.com/shinyaoguri/cosense-site-kit/issues/232)） |
 | `buildSitemap` / `buildRssFeed` / `buildRobotsTxt`（＋ `escapeXml`） | 依存なしの XML/テキスト生成関数。`/sitemap.xml`・`/feed.xml`・`/robots.txt` のエンドポイントを自作テーマに足すのに使う（theme-default の `templates/*.ts` が実装例） |
 
 `Backlinks.astro` はそのまま使える共有コンポーネント (`<Backlinks backlinks={page.backlinks} />`)。本文の YouTube 埋め込み・ネストリスト・リッチなテーブルセルは `PageContent` が内部で処理する（`youtubeEmbedSrc` / `buildListTree` も export されているが、通常は直接呼ぶ必要はない）。
@@ -467,7 +470,7 @@ case "tag":
   if (!isPublicTag(node.name)) {
     return <span class="tag tag-meta">#{node.name}</span>;
   }
-  return <a class="tag" href={path(`tags/${node.name}`)}>#{node.name}</a>;
+  return <a class="tag" href={path(`tags/${tagSlug(node.name)}`)}>#{node.name}</a>;
 ```
 
 実装例は [`packages/theme-utils/src/components/`](../packages/theme-utils/src/components/) を参照。
@@ -678,6 +681,7 @@ export default defineConfig({
 - [ ] `peerDependencies` の Astro バージョン範囲が現実的か (狭すぎず広すぎず)
 - [ ] 日付行は `<PageMeta>`（または `pageMetaDates()`）経由か — `#no-date` を付けたページで日付が消えることを実際に確認する
 - [ ] タグの照合に素の `tags.includes()` を使っていないか (`hasTag()` で正規化する)
+- [ ] タグページを生の表記で組んでいないか (`/tags/[tag]` と sitemap は `groupByTag()`、タグへのリンクは `tagSlug()` を通す) — `#post` と `#Post` を混ぜたページで一覧が 1 つになることを確認する
 - [ ] README にスクリーンショットと最小設定例 (`astro.config.ts` での書き方) を載せる
 - [ ] `.site` YAML で必要なフィールド (`templates:` mapping 等) があればドキュメント化
 

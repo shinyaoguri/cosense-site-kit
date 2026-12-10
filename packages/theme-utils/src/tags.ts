@@ -53,3 +53,62 @@ export function hasTag(tags: string[], tag: string): boolean {
   const key = normalizeKey(tag);
   return tags.some((t) => normalizeKey(t) === key);
 }
+
+/**
+ * The `/tags/<slug>` URL segment for a tag. Cosense treats `#Post` and `#post`
+ * as one tag, so every spelling must land on one page (#232): a raw-spelling
+ * URL splits the list in two, and on a case-insensitive file system
+ * (macOS's default) the two outputs overwrite each other. Build tag links as
+ * `path(\`tags/${tagSlug(name)}\`)`.
+ */
+export function tagSlug(name: string): string {
+  return normalizeKey(name);
+}
+
+/** One `/tags/<slug>` page: the items carrying the tag in any spelling. */
+export interface TagGroup<T> {
+  /** URL segment, from {@link tagSlug}. */
+  slug: string;
+  /** Display spelling: the most used one, ties going to the first seen. */
+  label: string;
+  /** Items carrying the tag, each once, in input order. */
+  items: T[];
+}
+
+/**
+ * Bundle items by public tag, ignoring case — the source for a `/tags/[tag]`
+ * route and its sitemap entries. Tags failing {@link isPublicTag} are skipped.
+ * Groups come out in order of first appearance; sort `items` beforehand to get
+ * a presentation order.
+ */
+export function groupByTag<T>(items: T[], tagsOf: (item: T) => string[]): TagGroup<T>[] {
+  const groups = new Map<string, { items: T[]; spellings: Map<string, number> }>();
+  for (const item of items) {
+    const seen = new Set<string>();
+    for (const tag of tagsOf(item)) {
+      if (!isPublicTag(tag)) continue;
+      const slug = tagSlug(tag);
+      let group = groups.get(slug);
+      if (!group) {
+        group = { items: [], spellings: new Map() };
+        groups.set(slug, group);
+      }
+      group.spellings.set(tag, (group.spellings.get(tag) ?? 0) + 1);
+      if (seen.has(slug)) continue;
+      seen.add(slug);
+      group.items.push(item);
+    }
+  }
+  return Array.from(groups, ([slug, { items: grouped, spellings }]) => {
+    // Map iteration is insertion order, so `>` keeps the first seen on a tie.
+    let label = "";
+    let best = 0;
+    for (const [spelling, count] of spellings) {
+      if (count > best) {
+        label = spelling;
+        best = count;
+      }
+    }
+    return { slug, label, items: grouped };
+  });
+}

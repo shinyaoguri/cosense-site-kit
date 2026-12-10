@@ -2,7 +2,7 @@ import { getCollection } from "astro:content";
 import type { CosenseSitePage } from "@cosense-site-kit/core";
 import {
   buildSitemap,
-  isPublicTag,
+  groupByTag,
   loadStructure,
   path,
   type SitemapUrl,
@@ -31,12 +31,11 @@ export async function GET(context: APIContext): Promise<Response> {
   const structure = await loadStructure();
   if (structure.posts?.tag) urls.push({ loc: abs(path("posts")) });
 
-  // Tag index pages (skip namespaced metadata tags like template/foo).
-  const tags = new Set<string>();
-  for (const entry of pages) {
-    for (const tag of entry.data.tags) if (isPublicTag(tag)) tags.add(tag);
+  // Tag index pages, one per tag whatever its spelling (same grouping as
+  // /tags/[tag]; namespaced metadata tags like template/foo are skipped).
+  for (const { slug } of groupByTag(pages, (e) => e.data.tags)) {
+    urls.push({ loc: abs(path(`tags/${slug}`)) });
   }
-  for (const tag of tags) urls.push({ loc: abs(path(`tags/${tag}`)) });
 
   return new Response(buildSitemap(urls), {
     headers: { "Content-Type": "application/xml; charset=utf-8" },

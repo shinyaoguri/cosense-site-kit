@@ -1,5 +1,5 @@
 ---
-import { isPublicTag, path } from "@cosense-site-kit/theme-utils";
+import { isPublicTag, path, tagSlug } from "@cosense-site-kit/theme-utils";
 
 // Public tags for a list card. Every tag is rendered on a single (clipped) line;
 // the inline script below measures how many fit the card's current width, hides
@@ -18,7 +18,7 @@ const publicTags = tags.filter(isPublicTag);
 {publicTags.length > 0 && (
   <span class="entry-tags" data-entry-tags>
     {publicTags.map((tag) => (
-      <a class="tag" href={path(`tags/${tag}`)}>#{tag}</a>
+      <a class="tag" href={path(`tags/${tagSlug(tag)}`)}>#{tag}</a>
     ))}
     <span class="tag more-tags" style="display:none" aria-hidden="true">+0</span>
   </span>
