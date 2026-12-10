@@ -10,6 +10,7 @@
 import { createHash } from "node:crypto";
 import type { DoctorCheck, runDoctor } from "@cosense-site-kit/core";
 import { escapeForLog } from "@cosense-site-kit/core";
+import { REPO_CONTENT_CHECK } from "./repo-content";
 
 /** The doctor report shape (core exports the producer, not the type). */
 export type HealthReportInput = Awaited<ReturnType<typeof runDoctor>>;
@@ -139,6 +140,10 @@ const GUIDANCE: Record<string, Guidance> = {
     title: "下書きが公開されそうになった",
     fix: "公開を止めるタグ（`#draft` など）が付いたページが公開対象に入っていました。設定かタグを確認してください。",
   },
+  [REPO_CONTENT_CHECK]: {
+    title: "サイトのデータがリポジトリに置かれている",
+    fix: `cosense-site-kit では、サイトのページやデータは Cosense 側に書きます。ページは Cosense に書いて \`#publish\` を付け（[書き方](${WRITING})）、ナビゲーションやトップページは \`.site\` で指定してください（[設定ページ](${SITE_PAGE})）。テーマの改造などで意図して置いているファイルなら、無視して構いません（この警告で公開は止まりません）。`,
+  },
 };
 
 const FRAMEWORK_NOTE = `\`unsupported notation\` を含む警告は、フレームワークが未対応の記法です。あなたの書き方の問題ではありません。\`@cosense-site-kit/*\` の更新で直るのを待つか、[cosense-site-kit に報告](${REPO}/issues)してください。`;
@@ -149,7 +154,7 @@ const CRASH_FIX =
 
 const HEADLINE: Record<HealthStatus, string> = {
   ok: "✅ 問題は見つかりませんでした",
-  warn: "⚠️ 警告があります: サイトは公開されましたが、一部が正しく取り込めていない可能性があります",
+  warn: "⚠️ 警告があります: サイトは公開されましたが、確認が必要な点があります",
   fail: "❌ 公開を止めました: サイトは前回の内容のままです",
   crashed: "❌ 取り込みに失敗しました: 公開は止まり、サイトは前回の内容のままです",
 };
