@@ -79,9 +79,19 @@ Doctor report for "my-project"
   ✓ Template mapping titles  1 mapping(s) all resolve
   ✓ No slug collisions  all slugs unique
   ✓ No draft leak  no excluded-tag pages published
+  ✓ Site data lives in Cosense  no site data in the repository
 
-Summary: 12 ok, 1 warn, 1 fail
+Summary: 13 ok, 1 warn, 1 fail
 ```
+
+最後の `Site data lives in Cosense` は、Cosense ではなくサイトのリポジトリ側を見る検査です。cosense-site-kit ではページやデータは Cosense 側に書くので、リポジトリに次のものがあると `warn` を出します（`git ls-files` に載るファイルだけを見ます。gitignore 済みの生成物は対象外）:
+
+- `src/pages/` の下のページ本文（`.md` / `.mdx` / `.markdown` / `.mdoc` / `.html`）
+- `src/content/` の下のファイル
+- `src/` の下のデータファイル（`.json` / `.yaml` / `.yml` / `.csv` / `.toml`）
+- `src/content.config.*` が `astro/loaders`（`glob` / `file` ローダー）を使っている
+
+`.astro` や `.ts` などのコードは対象外なので、テーマを vendored で持ち込んでも警告は出ません。`warn` なので公開は止まりません。意図して置いているファイルなら無視して構いません（判断の経緯は [ADR 0007](../decisions/0007-site-data-lives-in-cosense-doctor-check.md)）。
 
 `fail` が 1 件でもあれば exit code 1 を返すので、CI に組み込んで公開前ゲートとして使えます（生成される workflow は既定でこのゲートを持ちます。[デプロイ](deploy.md#公開前ゲートdoctor)）。
 

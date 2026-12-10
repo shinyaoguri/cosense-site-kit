@@ -1,5 +1,6 @@
 import type { DoctorCheck } from "@cosense-site-kit/core";
 import { describe, expect, it } from "vitest";
+import { checkRepoContent } from "../src/health/repo-content";
 import {
   type HealthReportInput,
   healthFingerprint,
@@ -71,6 +72,19 @@ describe("renderHealthMarkdown", () => {
     expect(md).toContain("直し方");
     expect(md).toContain('"missing" referenced by 1 page(s)');
     expect(md).toContain("my-proj");
+  });
+
+  it("explains repository-side site data as Cosense's job, and as non-blocking", () => {
+    const md = renderHealthMarkdown(
+      report([checkRepoContent({ files: ["src/pages/about.md"], contentConfig: undefined })]),
+      { project: "p" },
+    );
+    expect(md).toContain("サイトのデータがリポジトリに置かれている");
+    expect(md).toContain("src/pages/about.md (page body)");
+    expect(md).toContain("#publish");
+    expect(md).toContain("公開は止まりません");
+    // The generic warn headline must not blame Cosense ingestion for this one.
+    expect(md).not.toContain("取り込めていない");
   });
 
   it("says the site stayed on its previous version when publishing was stopped", () => {

@@ -22,6 +22,7 @@ Architecture Decision Record を置く。実装を読めば分かることでは
 | [0004](0004-changesets-with-npm-trusted-publishing.md) | 採用 | リリースは changesets + npm trusted publishing (OIDC) に任せる |
 | [0005](0005-theme-distribution-npm-import-and-vendored.md) | 採用 | テーマは npm import と vendored の 2 モードで配布する |
 | [0006](0006-sitesource-abstraction.md) | 採用 | データソースを `SiteSource` インターフェースの背後に置く |
+| [0007](0007-site-data-lives-in-cosense-doctor-check.md) | 採用 | サイトのデータをリポジトリに置いたら `doctor` が警告する（CLI 側・warn のみ） |
 
 > これらは既に実装済みの判断を、記録が無いまま運用されていたため遡って書き起こしたもの。
 > 以降の設計判断は、決定した PR と同じタイミングで追加する。

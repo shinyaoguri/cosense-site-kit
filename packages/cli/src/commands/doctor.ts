@@ -4,6 +4,7 @@ import { escapeForLog, loadCosenseSiteConfig, runDoctor } from "@cosense-site-ki
 import pc from "picocolors";
 import type { Env } from "../health/actions";
 import { emitHealth } from "../health/output";
+import { inspectRepoContent } from "../health/repo-content";
 import { crashReport, type HealthReportInput, UNKNOWN_PROJECT } from "../health/report";
 
 export interface DoctorOptions {
@@ -52,6 +53,8 @@ export async function runDoctorCmd(opts: DoctorOptions): Promise<number> {
     cacheDir: opts.cacheDir,
     force: opts.force,
   });
+  // Repository-side check (#236): warn-only, so report.ok stays as core set it.
+  report.checks.push(await inspectRepoContent(opts.cwd));
 
   // Before the console output and regardless of outcome: a crashed pipeline is
   // exactly the case the report files and the Job Summary exist for.
