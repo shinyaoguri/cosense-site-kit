@@ -51,7 +51,7 @@ cosense-site-kit のテーマは Astro Integration として実装され、次�
 
 ## 最小のテーマ
 
-`/` と `/<slug>` だけ提供する最小のテーマ:
+`/` と `/<slug>` だけ提供する最小のテーマ（動く実物から始めたいなら、[cosense-theme-starter](https://github.com/shinyaoguri/cosense-theme-starter) を「Use this template」で取得して `theme/` を書き換えるのが早道です。[配布と発見](#配布と発見テーマリポジトリ)を参照）:
 
 ```ts
 // src/index.ts
@@ -695,7 +695,11 @@ export default defineConfig({
 npx degit <user/repo> my-site
 ```
 
-テーマリポジトリの構成（[cosense-theme-lab](https://github.com/shinyaoguri/cosense-theme-lab) が参考実装）:
+**一から作るなら [cosense-theme-starter](https://github.com/shinyaoguri/cosense-theme-starter) から始められます**（「Use this template」の template リポジトリ。ライブデモは <https://shinyaoguri.github.io/cosense-theme-starter/>）。`theme/` に最小の骨組みだけを同梱した vendored テーマで、本文・日付・タグ・リンクは theme-utils（`PageContent` / `PageMeta` / `hasTag` / `path` / `navHref`）に任せています。`AGENTS.md` が「コンテンツも構造も Cosense、リポジトリは見せ方だけ」という置き場の対応表を AI エージェントに伝え、`npm run check` が `src/pages/`・Markdown・Cosense 以外のコレクション・サブパス公開で壊れるリンクを検出します。CI / デプロイ / Dependabot の配線も入っているので、自作テーマを配るときのリポジトリの形としてもそのまま使えます。starter も公式テーマではなく、サードパーティテーマの 1 つです。
+
+starter と [cosense-theme-lab](https://github.com/shinyaoguri/cosense-theme-lab) は役割が違います。**starter は「最小の出発点」、lab は「構造が違う完成テーマの見本」**です。まず starter で骨組みを動かし、独立ルートの inject やデータブロックのパース、タグ駆動ディスパッチといった構造の作り込みが必要になったら lab を読む、という使い分けを想定しています。
+
+テーマリポジトリの構成（starter が最小形、lab が作り込んだ参考実装）:
 
 - `theme/` … テーマのソース（Integration + Layout / templates / styles / lib）。`astro.config.ts` は `import theme from "./theme"` でローカル参照
 - `astro.config.ts` / `cosense.config.ts` / `src/content.config.ts`
@@ -721,5 +725,6 @@ theme-default は npm 公開された「ライブラリ型」テーマでもあ�
 | | 役割 | ポイント |
 |---|---|---|
 | [`packages/theme-default/`](../packages/theme-default/) | `page` / `profile` の2テンプレ + `/posts` archive + `/tags/[tag]` + Notion 風ホバー TOC | テーマの最小実用形 |
+| [cosense-theme-starter](https://github.com/shinyaoguri/cosense-theme-starter)（サードパーティ製テーマの出発点） | `theme/` に**最小の骨組みだけ**を同梱した template リポジトリ。`AGENTS.md`（置き場の対応表）と `npm run check`（置き場・型・出力・サブパスのリンクの検査）つき。`/` と `/<slug>` に加えて `/tags/[tag]`・sitemap・RSS・404 を備える | 一から作るときの出発点。動く最小構成の実物 |
 | [cosense-theme-lab](https://github.com/shinyaoguri/cosense-theme-lab)（サードパーティ製テーマの参考例） | `/research`・`/news` を inject する**構造が違うテーマ**。`code:members.yaml` / `code:publications.yaml` を lib でパースし、タグ駆動ディスパッチ (`#research`→research-post) を使う。テーマソースを同梱した配布の参考 | 独立ルート・データ block・vendored 配布の参考 |
 | [`packages/theme-utils/`](../packages/theme-utils/) | 共有ヘルパ + 共有コンポーネント (`Inline.astro`, `PageContent.astro`, `Backlinks.astro`, `KaTeXLink.astro`) | 自前で同等の処理を書く前に参照 |
