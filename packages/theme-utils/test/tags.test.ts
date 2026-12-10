@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { hasTag, hidesDates, isHiddenTag, isPublicTag, NO_DATE_TAG } from "../src/tags";
+import {
+  groupByTag,
+  hasTag,
+  hidesDates,
+  isHiddenTag,
+  isPublicTag,
+  NO_DATE_TAG,
+  tagSlug,
+} from "../src/tags";
 
 describe("isHiddenTag", () => {
   it("hides control tags", () => {
@@ -65,5 +73,87 @@ describe("hidesDates / #no-date", () => {
     expect(hidesDates(["publish", "diary", NO_DATE_TAG])).toBe(true);
     expect(hidesDates(["publish", "diary"])).toBe(false);
     expect(hidesDates([])).toBe(false);
+  });
+});
+
+describe("tagSlug", () => {
+  it("lower-cases the tag so case variants share one /tags/<slug> URL (#232)", () => {
+    expect(tagSlug("Post")).toBe("post");
+    expect(tagSlug("post")).toBe("post");
+    expect(tagSlug("TypeScript")).toBe("typescript");
+    expect(tagSlug("日記")).toBe("日記");
+  });
+});
+
+describe("groupByTag", () => {
+  type Item = { id: string; tags: string[] };
+  const group = (items: Item[]) =>
+    groupByTag(items, (i) => i.tags).map((g) => ({
+      slug: g.slug,
+      label: g.label,
+      ids: g.items.map((i) => i.id),
+    }));
+
+  it("bundles case-variant tags into one group (#232)", () => {
+    expect(
+      group([
+        { id: "a", tags: ["post"] },
+        { id: "b", tags: ["Post"] },
+        { id: "c", tags: ["post"] },
+      ]),
+    ).toEqual([{ slug: "post", label: "post", ids: ["a", "b", "c"] }]);
+  });
+
+  it("counts an item once even when it carries several case variants", () => {
+    expect(group([{ id: "a", tags: ["post", "Post", "POST"] }])).toEqual([
+      { slug: "post", label: "post", ids: ["a"] },
+    ]);
+  });
+
+  it("labels a group with its most used spelling", () => {
+    expect(
+      group([
+        { id: "a", tags: ["typescript"] },
+        { id: "b", tags: ["TypeScript"] },
+        { id: "c", tags: ["TypeScript"] },
+      ])[0]?.label,
+    ).toBe("TypeScript");
+  });
+
+  it("breaks a tie in spelling counts by first appearance", () => {
+    expect(
+      group([
+        { id: "a", tags: ["Post"] },
+        { id: "b", tags: ["post"] },
+      ])[0]?.label,
+    ).toBe("Post");
+  });
+
+  it("skips control tags and tags that cannot be a URL segment", () => {
+    expect(
+      group([{ id: "a", tags: ["publish", "Draft", "template/profile", "100%", "diary"] }]),
+    ).toEqual([{ slug: "diary", label: "diary", ids: ["a"] }]);
+  });
+
+  it("keeps groups and their items in input order", () => {
+    expect(
+      group([
+        { id: "a", tags: ["b-tag"] },
+        { id: "b", tags: ["a-tag", "B-Tag"] },
+        { id: "c", tags: ["A-TAG"] },
+      ]),
+    ).toEqual([
+      { slug: "b-tag", label: "b-tag", ids: ["a", "b"] },
+      { slug: "a-tag", label: "a-tag", ids: ["b", "c"] },
+    ]);
+  });
+
+  it("returns no groups for items without public tags", () => {
+    expect(
+      group([
+        { id: "a", tags: ["publish"] },
+        { id: "b", tags: [] },
+      ]),
+    ).toEqual([]);
   });
 });
