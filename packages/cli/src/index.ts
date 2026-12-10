@@ -89,14 +89,25 @@ program
     "--report <dir>",
     "Also write health.json / health.md to this directory (for a notification step)",
   )
+  .option(
+    "--strict-repo-content",
+    "Fail (exit 1) instead of warn when site data is found in the repository",
+  )
   .action(
-    async (opts: { config?: string; cacheDir?: string; force?: boolean; report?: string }) => {
+    async (opts: {
+      config?: string;
+      cacheDir?: string;
+      force?: boolean;
+      report?: string;
+      strictRepoContent?: boolean;
+    }) => {
       const code = await runDoctorCmd({
         cwd: process.cwd(),
         configFile: opts.config,
         cacheDir: opts.cacheDir,
         force: opts.force,
         reportDir: opts.report,
+        strictRepoContent: opts.strictRepoContent,
       });
       if (code !== 0) process.exit(code);
     },

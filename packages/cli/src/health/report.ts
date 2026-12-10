@@ -142,7 +142,7 @@ const GUIDANCE: Record<string, Guidance> = {
   },
   [REPO_CONTENT_CHECK]: {
     title: "サイトのデータがリポジトリに置かれている",
-    fix: `cosense-site-kit では、サイトのページやデータは Cosense 側に書きます。ページは Cosense に書いて \`#publish\` を付け（[書き方](${WRITING})）、ナビゲーションやトップページは \`.site\` で指定してください（[設定ページ](${SITE_PAGE})）。テーマの改造などで意図して置いているファイルなら、無視して構いません（この警告で公開は止まりません）。`,
+    fix: `cosense-site-kit では、サイトのページやデータは Cosense 側に書きます。ページは Cosense に書いて \`#publish\` を付け（[書き方](${WRITING})）、ナビゲーションやトップページは \`.site\` で指定してください（[設定ページ](${SITE_PAGE})）。テーマの改造などで意図して置いているファイルなら、無視して構いません（既定では警告だけで、公開は止まりません。\`cosense-site doctor --strict-repo-content\` で実行している CI では失敗として扱われます）。`,
   },
 };
 
