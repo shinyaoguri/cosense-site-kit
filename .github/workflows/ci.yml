@@ -6,8 +6,9 @@ on:
   pull_request:
   # The "chore: version packages" PR is opened with GITHUB_TOKEN, which never
   # triggers pull_request workflows, so release.yml's dispatch-ci job starts
-  # this workflow on that PR's branch instead. Its `check` run lands on the PR
-  # head commit and satisfies the required check (.github/rulesets/main-protection.json).
+  # this workflow on that PR's branch instead. The `check` run it makes is not
+  # tied to the PR and does not count toward the required check, so
+  # `report-status` below mirrors its result as a commit status (#238).
   workflow_dispatch:
 
 concurrency:
@@ -38,3 +39,39 @@ jobs:
       - run: npm run lint
 
       - run: npm run typecheck
+
+  # A check run from a workflow_dispatch belongs to a check suite with no pull
+  # request, so the PR's required `check` stays unsatisfied (#238). A commit
+  # status attaches to the commit itself, and the ruleset's `check` context
+  # (no integration pinned) accepts it. Only dispatched runs need this: on
+  # pull_request the check run already counts.
+  #
+  # The only job holding a write token, and it runs no checkout, install or
+  # third-party code — `check`, which runs dependency code, stays read-only.
+  # Skipped when `check` was cancelled (a newer dispatch superseded it): no
+  # status keeps the PR blocked, which is the safe default.
+  report-status:
+    needs: check
+    if: github.event_name == 'workflow_dispatch' && !cancelled()
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write # set the `check` commit status on the dispatched commit
+    steps:
+      - name: Report the check result as a commit status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RESULT: ${{ needs.check.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          case "$RESULT" in
+            success) state=success ;;
+            failure) state=failure ;;
+            *) state=error ;;
+          esac
+          gh api "repos/$GH_REPO/statuses/$SHA" \
+            -f state="$state" \
+            -f context=check \
+            -f target_url="$RUN_URL" \
+            -f description="ci.yml (workflow_dispatch): $RESULT"

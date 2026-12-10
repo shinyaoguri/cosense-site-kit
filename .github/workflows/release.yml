@@ -114,8 +114,9 @@ jobs:
   # token never trigger pull_request workflows — so the PR would never get the
   # `check` run that main's ruleset requires, and could not be merged. A
   # workflow_dispatch is the one event GITHUB_TOKEN may start: run ci.yml on the
-  # PR's branch so its `check` lands on the PR head commit. No checkout, no
-  # install, no third-party code; only permission to start a workflow.
+  # PR's branch, whose `report-status` job then sets the `check` commit status
+  # on the PR head (a dispatched check run alone does not count, #238). No
+  # checkout, no install, no third-party code; only permission to start a workflow.
   dispatch-ci:
     needs: release
     if: needs.release.outputs.pr-number != ''

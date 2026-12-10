@@ -62,7 +62,7 @@ npm run build && npm run preview  # 本番出力（全文検索もここで動�
 
 - **トリガ**: PR、`main` への push、`workflow_dispatch`。`check` ジョブが build → test → lint → typecheck を流す。
 - `main` は **ルールセット**（[`.github/rulesets/main-protection.json`](.github/rulesets/main-protection.json)）で守られており、`check` が通った PR を squash でしかマージできない（直接 push・force push・削除も不可）。`gh pr merge --auto` は `check` の完了を待つ。
-- 「chore: version packages」PR は `GITHUB_TOKEN` で作られるため、`pull_request` のワークフローが起動しない。そこで `release.yml` の `dispatch-ci` ジョブが、その PR のブランチに対して `ci.yml` を `workflow_dispatch` で起動し、必須チェックを満たす（[#238](https://github.com/shinyaoguri/cosense-site-kit/issues/238)）。必須チェックの名前と dispatch が外れていないかは `test/required-checks.test.ts` が検査する。
+- 「chore: version packages」PR は `GITHUB_TOKEN` で作られるため、`pull_request` のワークフローが起動しない。そこで `release.yml` の `dispatch-ci` ジョブが、その PR のブランチに対して `ci.yml` を `workflow_dispatch` で起動する。ただし `workflow_dispatch` の check run は PR に紐づかず、必須チェックとして数えられない。そのため `ci.yml` の `report-status` ジョブが `check` の結果を同名のコミットステータス（context `check`）として head のコミットに書き込み、これが必須チェックを満たす（[#238](https://github.com/shinyaoguri/cosense-site-kit/issues/238)）。書き込み権限（`statuses: write`）を持つのはこのジョブだけで、checkout も依存のインストールもしない。必須チェックの名前・dispatch・ステータスの書き込みが外れていないかは `test/required-checks.test.ts` が検査する。
 - ルールセットの変更は定義ファイルを直してから GitHub へ反映する（作成は初回のみ。更新は既存の ID に PUT）:
   ```bash
   gh api repos/shinyaoguri/cosense-site-kit/rulesets --jq '.[] | "\(.id) \(.name)"'
