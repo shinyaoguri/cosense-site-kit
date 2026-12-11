@@ -1,5 +1,13 @@
 # @cosense-site-kit/cli
 
+## 0.1.17
+
+### Patch Changes
+
+- 124b190: doctor のリンク切れの警告を、Cosense にあるのに `#publish` が付いていないページへのリンクだけに絞りました。Cosense にまだ無いページへのリンクは、Cosense でよく使う書き方なので警告にせず、新しい check「Links to uncreated pages」に一覧するだけにします。これで、Cosense らしく書いたサイトで site-health の Issue が閉じなくなることがなくなります。
+- Updated dependencies [124b190]
+  - @cosense-site-kit/core@0.4.10
+
 ## 0.1.16
 
 ### Patch Changes
