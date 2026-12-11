@@ -104,4 +104,31 @@ describe("createPageCache", () => {
     expect(await readdir(dir)).toEqual([]);
     expect(await cache.get("../../escaped")).toBeNull();
   });
+  describe("last successful list", () => {
+    const refs = [
+      { id: "a", title: "A", updated: 1_700_000_000, sourceUrl: "https://scrapbox.io/proj/A" },
+      { id: "b", title: "B", updated: 1_700_000_100, sourceUrl: "https://scrapbox.io/proj/B" },
+    ];
+
+    it("is null before any list was recorded", async () => {
+      expect(await createPageCache(dir).getLastList()).toBeNull();
+    });
+
+    it("round-trips and replaces (not merges) the previous list", async () => {
+      const cache = createPageCache(dir);
+      await cache.setLastList(refs);
+      expect(await cache.getLastList()).toEqual(refs);
+      await cache.setLastList(refs.slice(0, 1));
+      expect(await cache.getLastList()).toEqual(refs.slice(0, 1));
+      expect((await readdir(dir)).filter((f) => f.includes(".tmp-"))).toEqual([]);
+    });
+
+    it("treats a corrupt or wrong-shape list as absent", async () => {
+      const cache = createPageCache(dir);
+      await writeFile(join(dir, "list.json"), '{"refs": [');
+      expect(await cache.getLastList()).toBeNull();
+      await writeFile(join(dir, "list.json"), JSON.stringify({ refs: [{ id: 1 }] }));
+      expect(await cache.getLastList()).toBeNull();
+    });
+  });
 });

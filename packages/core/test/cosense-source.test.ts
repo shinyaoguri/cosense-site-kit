@@ -237,3 +237,180 @@ describe("createCosenseSource cache freshness", () => {
     ]);
   });
 });
+
+// #228: when Cosense is down as a whole, list() falls back to the pages of the
+// last successful list that are in the cache — but only for failures that may
+// clear up on their own, and never resurrecting a page the author deleted.
+describe("createCosenseSource list() fallback when Cosense is unreachable", () => {
+  const fetchSpy = vi.spyOn(globalThis, "fetch");
+  let cacheDir: string;
+
+  beforeEach(async () => {
+    fetchSpy.mockReset();
+    cacheDir = await mkdtemp(join(tmpdir(), "cosense-source-down-"));
+    // Transient failures go through the API client's retry backoff; fake the
+    // timers so a test doesn't sit through several seconds of real sleeps.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+  afterEach(async () => {
+    vi.useRealTimers();
+    fetchSpy.mockReset();
+    await rm(cacheDir, { recursive: true, force: true });
+  });
+
+  const pages = [
+    { id: "a", title: "A", updated: 1_700_000_000, text: "A\nv1" },
+    { id: "b", title: "B", updated: 1_700_000_100, text: "B\nv1" },
+  ];
+
+  // A build while Cosense was up: list succeeds (recording it) and every
+  // listed page is fetched into the cache.
+  async function seed(listed = pages, cached = pages) {
+    fetchSpy.mockResolvedValueOnce(listResponse(listed));
+    const source = createCosenseSource({ project: "p", cacheDir });
+    const refs = await source.list();
+    for (const p of cached) {
+      fetchSpy.mockResolvedValueOnce(pageResponse(p));
+      const ref = refs.find((r) => r.id === p.id);
+      if (ref) await source.fetch(ref);
+    }
+    fetchSpy.mockReset();
+  }
+
+  async function settle<T>(promise: Promise<T>): Promise<T> {
+    // Attach handlers before driving the timers so a rejection is never
+    // reported as unhandled while the backoff sleeps run.
+    const outcome = promise.then(
+      (value) => ({ ok: true as const, value }),
+      (error: unknown) => ({ ok: false as const, error }),
+    );
+    await vi.runAllTimersAsync();
+    const r = await outcome;
+    if (!r.ok) throw r.error;
+    return r.value;
+  }
+
+  it.each([
+    ["503 after retries", () => new Response("down", { status: 503 })],
+    ["429 after retries", () => new Response("slow down", { status: 429 })],
+  ])("builds from the cached list on %s and warns", async (_label, response) => {
+    await seed();
+    fetchSpy.mockImplementation(async () => response());
+    const source = createCosenseSource({ project: "p", cacheDir });
+    const warnings: string[] = [];
+    const refs = await settle(source.list({ onWarn: (m) => warnings.push(m) }));
+
+    expect(refs.map((r) => [r.id, r.title, r.updated])).toEqual([
+      ["a", "A", 1_700_000_000],
+      ["b", "B", 1_700_000_100],
+    ]);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("Cosense に接続できない");
+    expect(warnings[0]).toContain("2 ページ");
+
+    // Pages come straight from the cache: no further request to a dead API.
+    const callsAfterList = fetchSpy.mock.calls.length;
+    const page = await source.fetch(refs[0] as (typeof refs)[number], {
+      onWarn: (m) => warnings.push(m),
+    });
+    expect(page?.text).toBe("A\nv1");
+    expect(fetchSpy.mock.calls.length).toBe(callsAfterList);
+    expect(warnings).toHaveLength(1);
+  });
+
+  it("falls back on a network error too", async () => {
+    await seed();
+    fetchSpy.mockRejectedValue(new TypeError("fetch failed"));
+    const source = createCosenseSource({ project: "p", cacheDir });
+    const warnings: string[] = [];
+    const refs = await settle(source.list({ onWarn: (m) => warnings.push(m) }));
+    expect(refs.map((r) => r.id)).toEqual(["a", "b"]);
+    expect(warnings[0]).toContain("fetch failed");
+  });
+
+  it("still fails on 404 even with a populated cache", async () => {
+    // A missing or private project is a misconfiguration; serving the cache
+    // would hide it.
+    await seed();
+    fetchSpy.mockImplementation(async () => new Response("nope", { status: 404 }));
+    const source = createCosenseSource({ project: "p", cacheDir });
+    const warnings: string[] = [];
+    await expect(settle(source.list({ onWarn: (m) => warnings.push(m) }))).rejects.toThrow(/404/);
+    expect(warnings).toEqual([]);
+  });
+
+  it("still fails on a malformed list response", async () => {
+    await seed();
+    fetchSpy.mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ unexpected: true }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+    );
+    const source = createCosenseSource({ project: "p", cacheDir });
+    await expect(settle(source.list({ onWarn: () => {} }))).rejects.toThrow(
+      /unexpected response shape/,
+    );
+  });
+
+  it("still fails when the cache is empty", async () => {
+    fetchSpy.mockImplementation(async () => new Response("down", { status: 503 }));
+    const source = createCosenseSource({ project: "p", cacheDir });
+    await expect(settle(source.list({ onWarn: () => {} }))).rejects.toThrow(/503/);
+  });
+
+  it("still fails when pages are cached but no list was recorded", async () => {
+    // A cache written before the list was recorded can't tell which cached
+    // pages still exist, so it must not be built from.
+    const source = createCosenseSource({ project: "p", cacheDir });
+    for (const p of pages) {
+      fetchSpy.mockResolvedValueOnce(pageResponse(p));
+      await source.fetch({ id: p.id, title: p.title, updated: p.updated, sourceUrl: "u" });
+    }
+    fetchSpy.mockReset();
+    fetchSpy.mockImplementation(async () => new Response("down", { status: 503 }));
+    await expect(settle(source.list({ onWarn: () => {} }))).rejects.toThrow(/503/);
+  });
+
+  it("does not resurrect a page deleted before the last successful list", async () => {
+    // B was cached by an earlier build, then deleted in Cosense: the next
+    // successful list no longer has it, though its cache entry remains.
+    await seed();
+    await seed([pages[0] as (typeof pages)[number]], []);
+    fetchSpy.mockImplementation(async () => new Response("down", { status: 503 }));
+    const source = createCosenseSource({ project: "p", cacheDir });
+    const warnings: string[] = [];
+    const refs = await settle(source.list({ onWarn: (m) => warnings.push(m) }));
+    expect(refs.map((r) => r.id)).toEqual(["a"]);
+    expect(warnings[0]).toContain("1 ページ");
+  });
+
+  it("serves cached pages without calling the API even with force", async () => {
+    await seed();
+    fetchSpy.mockImplementation(async () => new Response("down", { status: 503 }));
+    const source = createCosenseSource({ project: "p", cacheDir, force: true });
+    const refs = await settle(source.list({ onWarn: () => {} }));
+    const callsAfterList = fetchSpy.mock.calls.length;
+    const page = await source.fetch(refs[1] as (typeof refs)[number]);
+    expect(page?.text).toBe("B\nv1");
+    expect(fetchSpy.mock.calls.length).toBe(callsAfterList);
+  });
+
+  it("goes back to the API once a later list succeeds", async () => {
+    await seed();
+    fetchSpy.mockImplementation(async () => new Response("down", { status: 503 }));
+    const source = createCosenseSource({ project: "p", cacheDir });
+    await settle(source.list({ onWarn: () => {} }));
+
+    // Cosense recovers and A was edited meanwhile.
+    fetchSpy.mockReset();
+    fetchSpy.mockResolvedValueOnce(listResponse([{ id: "a", title: "A", updated: 1_700_000_500 }]));
+    const refs = await source.list();
+    fetchSpy.mockResolvedValueOnce(
+      pageResponse({ id: "a", title: "A", updated: 1_700_000_500, text: "A\nv2" }),
+    );
+    const page = await source.fetch(refs[0] as (typeof refs)[number]);
+    expect(page?.text).toBe("A\nv2");
+  });
+});

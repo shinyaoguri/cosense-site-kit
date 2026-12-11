@@ -27,7 +27,15 @@ export interface SourcePageRaw {
 
 export interface SiteSource {
   readonly name: string;
-  list(opts?: { signal?: AbortSignal }): Promise<SourcePageRef[]>;
+  /**
+   * Enumerate the pages to build. `onWarn` surfaces a degraded list — e.g. the
+   * source was unreachable and the list came from its cache — so the build
+   * goes on but doctor and the build report say what happened.
+   */
+  list(opts?: {
+    signal?: AbortSignal;
+    onWarn?: (message: string) => void;
+  }): Promise<SourcePageRef[]>;
   /**
    * Fetch one page's full content. Returns null when the page no longer
    * exists upstream (deleted between list and fetch) — callers skip it.

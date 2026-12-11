@@ -1,6 +1,6 @@
 import { isDotSegment } from "../../url";
 import type { SiteSource, SourcePageRaw, SourcePageRef } from "../types";
-import { CosenseApi, CosenseApiError } from "./api";
+import { CosenseApi, CosenseApiError, isTransientCosenseError } from "./api";
 import { createPageCache, type PageCache } from "./cache";
 import { normalizePage } from "./normalize";
 
@@ -21,6 +21,10 @@ export function createCosenseSource(opts: CosenseSourceOptions): SiteSource & {
   const cache = createPageCache(opts.cacheDir ?? ".cosense-cache");
   const project = opts.project;
   const force = opts.force ?? false;
+  // Set when list() fell back to the cache because Cosense was unreachable.
+  // fetch() then serves cached copies without calling the API: every request
+  // would only run through its retries and fail the same way.
+  let degraded = false;
 
   return {
     name: "cosense",
@@ -32,16 +36,35 @@ export function createCosenseSource(opts: CosenseSourceOptions): SiteSource & {
       return normalizePage(raw, project, opts);
     },
 
-    async list({ signal } = {}) {
-      const refs: SourcePageRef[] = [];
-      for await (const p of api.listAllPages(project, signal)) {
-        refs.push({
-          id: p.id,
-          title: p.title,
-          updated: p.updated,
-          sourceUrl: pageUrl(project, p.title),
-        });
+    async list({ signal, onWarn } = {}) {
+      let refs: SourcePageRef[];
+      try {
+        refs = [];
+        for await (const p of api.listAllPages(project, signal)) {
+          refs.push({
+            id: p.id,
+            title: p.title,
+            updated: p.updated,
+            sourceUrl: pageUrl(project, p.title),
+          });
+        }
+      } catch (err) {
+        // A cancelled build must abort, never degrade. A 404 (no such project,
+        // or private) or a malformed response is a misconfiguration the author
+        // has to see, so only a failure that may clear up on its own degrades.
+        if (signal?.aborted || !isTransientCosenseError(err)) throw err;
+        const fallback = await listFromCache(cache);
+        if (fallback === null) throw err;
+        degraded = true;
+        const msg = err instanceof Error ? err.message : String(err);
+        onWarn?.(
+          `Cosense に接続できないため（${msg}）、前回 Cosense から取得できた時点のキャッシュ（${fallback.length} ページ）でサイトを組み立てました。` +
+            "それ以降に Cosense で加えた変更は反映されていません。Cosense が復旧したら、もう一度ビルドすると最新の内容になります。",
+        );
+        return fallback;
       }
+      degraded = false;
+      await cache.setLastList(refs);
       return refs;
     },
 
@@ -61,6 +84,10 @@ export function createCosenseSource(opts: CosenseSourceOptions): SiteSource & {
     },
 
     async fetch(ref, { signal, onWarn } = {}) {
+      if (degraded) {
+        // list() only returns refs whose page is cached, so this is a hit.
+        return cache.get(ref.id);
+      }
       if (!force) {
         const cached = await cache.get(ref.id);
         if (cached && cached.updated >= ref.updated) return cached;
@@ -109,6 +136,29 @@ export function createCosenseSource(opts: CosenseSourceOptions): SiteSource & {
       return raw;
     },
   };
+}
+
+// The refs of the last successful list, narrowed to pages whose body is
+// cached. null when there is nothing to build from (no recorded list — a
+// cache from before the list was recorded — or none of its pages cached):
+// the caller then fails as it always did. Cached pages missing from that list
+// are left out on purpose: they include pages the author deleted, which must
+// not come back while Cosense is down.
+async function listFromCache(cache: PageCache): Promise<SourcePageRef[] | null> {
+  const last = await cache.getLastList();
+  if (last === null) return null;
+  const refs: SourcePageRef[] = [];
+  for (const ref of last) {
+    const page = await cache.get(ref.id);
+    if (page === null) continue;
+    refs.push({
+      id: page.id,
+      title: page.title,
+      updated: page.updated,
+      sourceUrl: page.sourceUrl,
+    });
+  }
+  return refs.length > 0 ? refs : null;
 }
 
 function pageUrl(project: string, title: string): string {
