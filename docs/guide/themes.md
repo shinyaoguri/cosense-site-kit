@@ -212,7 +212,9 @@ themeDefault({
 npx degit <user/repo> my-site   # 任意のテーマリポジトリを取得
 ```
 
-参考実装として、研究室向けテーマ [cosense-theme-lab](https://github.com/shinyaoguri/cosense-theme-lab)（メンバー / 研究テーマ / 業績 / お知らせ、独立ルートを inject する構造の異なるテーマ）があります。公式テーマではなく、サードパーティテーマの作り方の見本です。
+テーマを一から作るときの出発点には、[cosense-theme-starter](https://github.com/shinyaoguri/cosense-theme-starter)（「Use this template」で取得できる template リポジトリ。[ライブデモ](https://shinyaoguri.github.io/cosense-theme-starter/)）があります。`theme/` に最小の骨組みだけを同梱した vendored テーマで、AI エージェント向けの `AGENTS.md`（コンテンツも構造も Cosense、リポジトリは見せ方だけ、という置き場の対応表）と、置き場の誤りやサブパスで壊れるリンクを検出する `npm run check` が付いています。
+
+参考実装には、研究室向けテーマ [cosense-theme-lab](https://github.com/shinyaoguri/cosense-theme-lab)（メンバー / 研究テーマ / 業績 / お知らせ、独立ルートを inject する構造の異なるテーマ）もあります。**starter は「最小の出発点」、lab は「構造が違う完成テーマの見本」**という役割の違いで、骨組みは starter から始め、独立ルートやデータブロックなど構造の作り込みは lab を読む、という使い分けです。どちらも公式テーマではなく、サードパーティテーマです。
 
 ### テーマを自作する
 
