@@ -186,3 +186,23 @@ cosense-site deploy init --working-directory site --repo-root ..
 `--working-directory <dir>` を付けると、各ステップを `<dir>` にスコープしたワークフローが生成されます（`npm install` / `npx cosense-site fetch` / `npx astro build` はすべて `<dir>` で実行、キャッシュと `dist` のパスも `<dir>` 配下）。フレームワークは通常どおり npm から入るので、追加の設定は不要です。
 
 > **注**: `--working-directory` は「サイトの場所」を指定するだけで、フレームワークをソースからビルドする挙動は含みません（両者は独立です）。このリポジトリ自身のように、フレームワークとサイトを 1 つの npm workspace に同居させてソースからビルドする構成は、内部用の `--framework-dev` フラグ（`--help` には非表示）で生成します。一般の利用者が使う必要はありません。
+
+## 稼働を外から監視したいとき（任意）
+
+`doctor` と異常の通知（Issue）が見るのは、ビルドの中身です。公開したサイトが外から見て動いているか（Pages の不調、404 化、base の取り違えで CSS が当たらない など）は、ビルドが緑のままでも崩れることがあります。これを継続して確かめたい場合は、[Upptime](https://upptime.js.org/) を使えます。
+
+Upptime は外から URL を叩いて応答を見るだけなので、**どのテーマ・どの配信先（GitHub Pages / Cloudflare Workers）のサイトにもそのまま使えます**。テンプレートには同梱していません。
+
+1. [upptime/upptime](https://github.com/upptime/upptime) の **Use this template** で、サイトとは**別の**リポジトリを作る（Upptime は 5 分ごとに既定ブランチへ直接コミットし、GitHub Pages も使うため、サイトのリポジトリとは同居できません）
+2. `.upptimerc.yml` の `owner` / `repo` を書き換え、`sites` に自分のサイトの URL を書く
+3. Upptime のドキュメントに従って Secret `GH_PAT` を登録し、GitHub Pages の公開元を `gh-pages` ブランチにする
+
+このプロジェクト自身の設定は [cosense-site-kit-status の `.upptimerc.yml`](https://github.com/shinyaoguri/cosense-site-kit-status/blob/master/.upptimerc.yml) が実例です（判断は [ADR 0009](../decisions/0009-status-page-upptime-separate-repo.md)）。
+
+**本文も確かめる場合**: 200 を返していても中身が崩れていることを拾うには、本文に必ず含まれる文字列を `__dangerous__body_down_if_text_missing` に指定します。base 付きの資産パス（`<user>.github.io/<repo>/` なら `/<repo>/_astro/`、独自ドメインや Workers でルートから配信しているなら `/_astro/`）を使うと、base の取り違えも拾えます。ただし Astro は小さい CSS を HTML にインライン化することがあるので、**自分のサイトの HTML に含まれていることを確かめてから**決めてください:
+
+```bash
+curl -s https://<user>.github.io/<repo>/ | grep -c '/<repo>/_astro/'
+```
+
+`0` なら、その文字列は使えません。ページ名などコンテンツ由来の文字列は、Cosense の編集で誤報が出るので避けます。なお、cron のビルドが止まってサイトが古いまま残っていても、ページは 200 を返し続けるので Upptime では見えません。それは異常の通知とビルド失敗のメールの範囲です。
