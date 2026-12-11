@@ -4,6 +4,7 @@
 
 - **ライブ例**: 公式ドキュメントサイト自身がこれで作られています — <https://shinyaoguri.github.io/cosense-site-kit/>（データソース: <https://scrapbox.io/cosense-site-kit/>、設定: [site/](site/)）
 - **ステータス**: pre-1.0。実プロジェクトで end-to-end の動作を確認済みです。
+- **稼働状況**: 公式サイト・テンプレートのデモ・Cosense API を 5 分ごとに外から確かめています — <https://shinyaoguri.github.io/cosense-site-kit-status/>（[ADR 0009](docs/decisions/0009-status-page-upptime-separate-repo.md)）
 
 > 本プロジェクトは非公式のコミュニティ製ツールであり、Cosense およびその運営会社とは提携・関係はありません。「Cosense」は各権利者の商標です。
 
