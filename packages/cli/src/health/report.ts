@@ -125,8 +125,8 @@ const GUIDANCE: Record<string, Guidance> = {
     fix: `\`.site\` の \`redirects\` の行き先を、公開されているページに直してください（[設定ページ](${SITE_PAGE})）。`,
   },
   "Internal page links resolve": {
-    title: "リンク切れ（リンク先のページが公開されていない）",
-    fix: "リンク先のページを作って `#publish` を付けるか、リンクを外してください。Cosense では存在してもサイトでは非公開のページへのリンクも、ここに出ます。",
+    title: "リンク先のページが公開されていない",
+    fix: "Cosense にはあるのに `#publish` が付いていないページへのリンクです。サイトではリンクにならず、ただの文字になります。公開してよいページなら `#publish` を付け、非公開のままにするならリンクを外してください。Cosense にまだ無いページへのリンクは、Cosense でもよく使う書き方なので警告しません（`cosense-site doctor` の「Links to uncreated pages」で一覧できます）。",
   },
   "Template mapping titles": {
     title: "テンプレートの割り当て先のページが無い",

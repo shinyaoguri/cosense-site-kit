@@ -73,7 +73,9 @@ export async function runDoctor(opts: RunDoctorOptions): Promise<DoctorReport> {
   checks.push(checkPostsTagHasContent(data));
   checks.push(checkOrphanPosts(data));
   checks.push(checkRedirectDestinations(data));
-  checks.push(checkBrokenPageLinks(data));
+  const links = collectMissingLinks(data);
+  checks.push(checkBrokenPageLinks(links));
+  checks.push(checkUncreatedPageLinks(links));
   checks.push(checkTemplateUsage(data));
   checks.push(checkTemplateMapping(data));
   checks.push(checkSlugCollisions(data));
@@ -288,34 +290,80 @@ function checkRedirectDestinations(data: IntermediateData): DoctorCheck {
   };
 }
 
-function checkBrokenPageLinks(data: IntermediateData): DoctorCheck {
-  // We only count pageLinks whose target is missing AFTER publish/link
-  // resolution. resolveInternalLinks() set exists=false on those.
-  const broken = new Map<string, string[]>(); // missing target -> source titles
+type LinkTargets = Map<string, string[]>; // missing target -> source titles
+
+// pageLinks whose target is missing AFTER publish/link resolution
+// (resolveInternalLinks() set exists=false), split by whether the target page
+// exists on Cosense. `excluded` lists every page the publish rules dropped (plus
+// the site-config page), so a target found there is a real but unpublished page;
+// anything else was never written. Keys go through normalizeKey because Cosense
+// links match titles case-insensitively (see resolve/links.ts).
+function collectMissingLinks(data: IntermediateData): {
+  unpublished: LinkTargets;
+  uncreated: LinkTargets;
+} {
+  const existing = new Set(data.excluded.map((e) => normalizeKey(e.title)));
+  const unpublished: LinkTargets = new Map();
+  const uncreated: LinkTargets = new Map();
   for (const page of data.pages) {
     walkInlines(page.blocks, (n) => {
       if (n.type === "pageLink" && n.exists === false) {
         const title = n.title as string;
-        const sources = broken.get(title) ?? [];
+        const bucket = existing.has(normalizeKey(title)) ? unpublished : uncreated;
+        const sources = bucket.get(title) ?? [];
         if (!sources.includes(page.title)) sources.push(page.title);
-        broken.set(title, sources);
+        bucket.set(title, sources);
       }
     });
   }
-  if (broken.size === 0) {
-    return { name: "Internal page links resolve", status: "pass", message: "no broken links" };
-  }
-  const top = Array.from(broken.entries()).slice(0, 8);
-  return {
-    name: "Internal page links resolve",
-    status: "warn",
-    message: `${broken.size} broken page link target(s)`,
-    details: top.map(
+  return { unpublished, uncreated };
+}
+
+function linkDetails(targets: LinkTargets): string[] {
+  return Array.from(targets.entries())
+    .slice(0, 8)
+    .map(
       ([target, sources]) =>
         `"${target}" referenced by ${sources.length} page(s)${
           sources.length <= 3 ? ` (${sources.map((s) => `"${s}"`).join(", ")})` : ""
         }`,
-    ),
+    );
+}
+
+// A link to a page that exists on Cosense but isn't published works there and
+// is dead text on the site — almost always a forgotten #publish. That is what
+// this check warns about.
+function checkBrokenPageLinks(links: { unpublished: LinkTargets }): DoctorCheck {
+  const { unpublished } = links;
+  if (unpublished.size === 0) {
+    return {
+      name: "Internal page links resolve",
+      status: "pass",
+      message: "no links to unpublished pages",
+    };
+  }
+  return {
+    name: "Internal page links resolve",
+    status: "warn",
+    message: `${unpublished.size} link target(s) point to unpublished pages`,
+    details: linkDetails(unpublished),
+  };
+}
+
+// Linking a page that hasn't been written yet is ordinary Cosense style (links
+// double as keywords), and themes render it as plain text, so it never warns —
+// a warning here would keep the site-health Issue open forever for sites
+// written the Cosense way (ADR 0010). Listed for whoever runs doctor by hand.
+function checkUncreatedPageLinks(links: { uncreated: LinkTargets }): DoctorCheck {
+  const { uncreated } = links;
+  if (uncreated.size === 0) {
+    return { name: "Links to uncreated pages", status: "pass", message: "none" };
+  }
+  return {
+    name: "Links to uncreated pages",
+    status: "pass",
+    message: `${uncreated.size} link target(s) not on Cosense (shown as plain text)`,
+    details: linkDetails(uncreated),
   };
 }
 

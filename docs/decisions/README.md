@@ -25,6 +25,7 @@ Architecture Decision Record を置く。実装を読めば分かることでは
 | [0007](0007-site-data-lives-in-cosense-doctor-check.md) | 採用 | サイトのデータをリポジトリに置いたら `doctor` が警告する（CLI 側・warn のみ） |
 | [0008](0008-site-health-issue-notification.md) | 採用 | サイトの異常は利用者自身のリポジトリの Issue で知らせ、判定は npm の CLI に置く |
 | [0009](0009-status-page-upptime-separate-repo.md) | 採用 | 公式サイトの稼働監視は Upptime を専用リポジトリで動かし、本体とテンプレートには置かない |
+| [0010](0010-uncreated-page-links-are-not-warnings.md) | 採用 | Cosense にまだ無いページへのリンクは `doctor` の警告にしない（非公開ページへのリンクだけ警告する） |
 
 > これらは既に実装済みの判断を、記録が無いまま運用されていたため遡って書き起こしたもの。
 > 以降の設計判断は、決定した PR と同じタイミングで追加する。

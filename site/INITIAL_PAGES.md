@@ -191,7 +191,7 @@ code:doctor.txt
    ✓ Site-config page  ".site" parsed successfully
    ✗ Nav references resolve  1 nav reference(s) point to missing pages
        · "Contact" is not a published page
-   ⚠ Internal page links resolve  4 broken page link target(s)
+   ⚠ Internal page links resolve  1 link target(s) point to unpublished pages
        · "Old Topic" referenced by 2 page(s)
    ✓ No slug collisions  all slugs unique
    ✓ No draft leak  no excluded-tag pages published
@@ -209,7 +209,8 @@ fail が1つでもあれば exit code 1。CI で `cosense-site doctor && astro b
  Featured references resolve: featured 内のページが公開されているか
  Posts tag has content: posts.tag が付いたページが存在するか
  Redirect destinations exist: redirect 先が公開ページか
- Internal page links resolve: 内部リンクの飛び先が存在するか
+ Internal page links resolve: 内部リンクの飛び先が、Cosense にあるのに非公開になっていないか
+ Links to uncreated pages: Cosense にまだ無いページへのリンクの一覧（警告にはならない）
  No slug collisions: slug 重複が無いか
  No draft leak: `#draft` 付きページが誤って公開されていないか
 

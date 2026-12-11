@@ -17,7 +17,7 @@ function report(checks: DoctorCheck[], fatalError?: string): HealthReportInput {
 const brokenLinks = (details: string[], count = details.length): DoctorCheck => ({
   name: "Internal page links resolve",
   status: "warn",
-  message: `${count} broken page link target(s)`,
+  message: `${count} link target(s) point to unpublished pages`,
   details,
 });
 
