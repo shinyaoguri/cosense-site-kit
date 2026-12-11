@@ -99,7 +99,7 @@ Summary: 13 ok, 1 warn, 1 fail
 
 `fail` が 1 件でもあれば exit code 1 を返すので、CI に組み込んで公開前ゲートとして使えます（生成される workflow は既定でこのゲートを持ちます。[デプロイ](deploy.md#公開前ゲートdoctor)）。
 
-GitHub Actions の中で実行すると、問題を実行ページの注釈と Summary にも日本語の直し方付きで出します。`--report <dir>` で `health.json` / `health.md` を書き出せます（[取り込みの異常の見え方](deploy.md#取り込みの異常の見え方)）。
+GitHub Actions の中で実行すると、問題を実行ページの注釈と Summary にも日本語の直し方付きで出します。`--report <dir>` で `health.json` / `health.md` を書き出せます（[取り込みの異常の見え方](deploy.md#取り込みの異常の見え方)）。生成される workflow はこれを `notify` ジョブに渡し、問題があればリポジトリに Issue を立てます（[異常の通知](deploy.md#異常の通知issue)）。
 
 ## 高度な使い方（`cosense-site` を直接呼ぶ）
 
@@ -108,8 +108,13 @@ GitHub Actions の中で実行すると、問題を実行ページの注釈と S
 ```
 cosense-site init                 cosense.config.ts の雛形を生成
 cosense-site deploy init          .github/workflows/build.yml と wrangler.jsonc を生成
-                                  （target / schedule は cosense.config.deploy から）
+                                  （target / schedule は cosense.config.deploy から。
+                                   --no-doctor で公開前ゲートを、--no-notify で Issue 通知を外す）
+cosense-site notify               ビルドの結果から site-health Issue を立てる・更新する・閉じる
+                                  （GitHub Actions の notify ジョブ用）
 ```
+
+`notify` は生成される workflow の `notify` ジョブが呼ぶもので、手で実行するものではありません。`--build-result` / `--deploy-result` に各ジョブの結果（`needs.<job>.result` の `success` / `failure` / `cancelled` / `skipped`）を、`--report <dir>` に `doctor --report` の出力先を渡します。環境変数 `GITHUB_TOKEN`（`issues: write`）と `GITHUB_REPOSITORY` を使います。何を通知するかは [異常の通知](deploy.md#異常の通知issue) を参照してください。
 
 テンプレート（[cosense-theme-default](https://github.com/shinyaoguri/cosense-theme-default) を degit）には config も workflow も同梱済みなので、これらは通常不要です。ほかに `cosense-site fetch --export <file>`（中間モデル全体を JSON 出力）などの細かいフラグもあります。
 

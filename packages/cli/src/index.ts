@@ -6,7 +6,9 @@ import { runDeployInit } from "./commands/deploy";
 import { runDoctorCmd } from "./commands/doctor";
 import { runFetch } from "./commands/fetch";
 import { runInit } from "./commands/init";
+import { runNotify } from "./commands/notify";
 import { runValidate } from "./commands/validate";
+import { parseJobResult } from "./health/notify";
 
 // Read the real version at runtime — a hardcoded constant inevitably drifts
 // (it sat at "0.0.0" while the package shipped 0.1.x). ../package.json
@@ -113,6 +115,30 @@ program
     },
   );
 
+program
+  .command("notify")
+  .description(
+    "Open, update or close the site-health Issue from a build's outcome (GitHub Actions)",
+  )
+  .requiredOption("--build-result <result>", "needs.build.result", (v) => parseJobResult(v))
+  .requiredOption("--deploy-result <result>", "needs.deploy.result", (v) => parseJobResult(v))
+  .option("--report <dir>", "Directory with health.json / health.md from doctor --report")
+  .action(
+    async (opts: {
+      buildResult: ReturnType<typeof parseJobResult>;
+      deployResult: ReturnType<typeof parseJobResult>;
+      report?: string;
+    }) => {
+      const code = await runNotify({
+        cwd: process.cwd(),
+        reportDir: opts.report,
+        build: opts.buildResult,
+        deploy: opts.deployResult,
+      });
+      if (code !== 0) process.exit(code);
+    },
+  );
+
 const deploy = program.command("deploy").description("Deploy configuration helpers");
 deploy
   .command("init")
@@ -135,6 +161,9 @@ deploy
   // Runs `cosense-site doctor` between fetch and build as a pre-publish gate
   // (fail → exit 1 stops the deploy; warnings don't). --no-doctor opts out.
   .option("--no-doctor", "Omit the pre-publish doctor gate from the workflow")
+  // Opens / updates / closes a site-health Issue from the build's outcome, in a
+  // job that holds only issues:write and installs nothing but the CLI (#222).
+  .option("--no-notify", "Omit the site-health Issue notification job from the workflow")
   // Internal: build the framework from source instead of installing from npm.
   // Only for this repo's own dogfooding site — hidden from --help so consumers
   // don't reach for it and generate a workflow referencing nonexistent paths.
@@ -148,6 +177,7 @@ deploy
       repoRoot?: string;
       force?: boolean;
       doctor?: boolean;
+      notify?: boolean;
       frameworkDev?: boolean;
     }) => {
       await runDeployInit({
@@ -159,6 +189,7 @@ deploy
         repoRoot: opts.repoRoot,
         force: opts.force,
         doctor: opts.doctor,
+        notify: opts.notify,
         frameworkDev: opts.frameworkDev,
       });
     },

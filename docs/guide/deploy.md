@@ -6,7 +6,7 @@
 
 `cosense-site deploy init` で次のファイルが生成されます:
 
-- `.github/workflows/build.yml` — checkout → Cosense cache 復元 → `cosense-site fetch` → **`cosense-site doctor`（公開前ゲート）** → `astro build` → 別ジョブの `wrangler deploy` で Workers へ、または `actions/deploy-pages` で GitHub Pages へ公開
+- `.github/workflows/build.yml` — checkout → Cosense cache 復元 → `cosense-site fetch` → **`cosense-site doctor`（公開前ゲート）** → `astro build` → 別ジョブの `wrangler deploy` で Workers へ、または `actions/deploy-pages` で GitHub Pages へ公開。最後に **`notify` ジョブ**が結果を見て、問題があればリポジトリに Issue を立てます（[異常の通知](#異常の通知issue)）
 - `wrangler.jsonc`（Cloudflare 用のみ） — Workers Static Assets を `./dist` に向けた設定（404 ページ配信のための `not_found_handling: "404-page"` を含む）
 
 ビルドは cron + `workflow_dispatch` の併用が前提です。Cosense は分単位で更新するものではないので、1 日 2 回で十分です。
@@ -22,9 +22,83 @@ GitHub Actions の中で `cosense-site fetch` / `cosense-site doctor` を実行�
 - **注釈（Annotations）**: 実行ページの上部に、警告は ⚠️、公開を止めた問題と取り込みの失敗は ❌ として 1 件ずつ並びます
 - **Summary**: 同じページの Summary に、何が起きたか・自分で Cosense 側で直せるものか（リンク切れ・`.site` の設定など）、フレームワーク側の問題か（`unsupported notation` = 未対応の記法）・どう直すかを日本語で書きます。リンク切れなどの詳細もここに並びます
 
-ビルドが失敗（赤）した場合は、GitHub の既定の通知メールも届きます。一方で警告は、ビルドが成功したまま（緑）で出るのでメールは届きません。ときどき Actions タブの実行結果を開いて確認してください。リポジトリに Issue を立てて知らせる仕組みは [#222](https://github.com/shinyaoguri/cosense-site-kit/issues/222) で進めています。
+ビルドが失敗（赤）した場合は、GitHub の既定の通知メールも届きます。一方で警告は、ビルドが成功したまま（緑）で出るので、このメールは届きません。警告も含めて知らせるのが次の [異常の通知](#異常の通知issue) です。
 
-`doctor --report <dir>` を付けると、同じ内容を `<dir>/health.json`（`status` は `ok` / `warn` / `fail` / `crashed`。ほかに問題の組み合わせを表す `fingerprint`）と `<dir>/health.md` にも書き出します。後続のステップで通知に使うためのものです。
+`doctor --report <dir>` を付けると、同じ内容を `<dir>/health.json`（`status` は `ok` / `warn` / `fail` / `crashed`。ほかに問題の組み合わせを表す `fingerprint`）と `<dir>/health.md` にも書き出します。後続の `notify` ジョブが通知に使います。
+
+### 異常の通知（Issue）
+
+生成される workflow は、ビルドと公開のあとに `notify` ジョブを実行し、**サイトのリポジトリ自身に `site-health` ラベルの Issue** を立てて知らせます。リポジトリの所有者は既定で自分のリポジトリを Watch しているので、追加の設定なしで GitHub のメールとモバイル通知に届きます。Secrets も要りません。
+
+| ビルドの結果 | notify の動き |
+|---|---|
+| 公開できたが doctor の警告がある | Issue を立てる（警告の内容と直し方） |
+| doctor が公開を止めた / 取り込みに失敗した / サイトの生成や公開に失敗した | Issue を立てる（どこで止まったかと直し方。サイトは前回の内容のまま） |
+| 問題が前回の通知から変わった | 開いている Issue にコメントを足す |
+| 問題が前回の通知と同じ | 何もしない（cron のたびにコメントが増えることはありません） |
+| 問題が解消した | 「復旧しました」とコメントして Issue を閉じる |
+| 実行を手で取り消した | 何もしない |
+
+Issue の本文は実行ページの Summary と同じで、問題ごとに「何が起きたか・自分で Cosense 側で直せるものか、フレームワーク側の問題か・どう直すか」を書きます。直し終えたら Issue はそのままにしておけば、次の自動ビルド（または Actions タブからの手動実行）で閉じられます。**承知の上で手で閉じた場合**、同じ問題のままなら再び立ちません。別の問題が見つかったとき、または一度復旧したあとに再発したときは新しく立ちます。
+
+- **Issues を無効にしているリポジトリ**では通知できないので、実行ページに「Issues を有効にすると通知が届く」と注釈を出して終わります（Settings → General → Features → Issues）
+- **通知のせいでビルドが赤くなることはありません**。GitHub API の失敗などは注釈に出すだけで、ジョブは成功として扱います
+- `notify` ジョブは `issues: write` の権限だけを持ち、リポジトリの checkout も依存のインストールもしません（`npx -p @cosense-site-kit/cli@0` で CLI だけを取得）。サイトの依存パッケージがこの権限を使うことはできません。`@0` は 0.x の最新を指すので、通知の改善は workflow を書き換えなくても届きます
+- 通知が要らない場合は `deploy init --no-notify` で外せます
+
+#### 既存のリポジトリで有効にする
+
+この機能より前に生成した workflow や、テンプレートからコピーした workflow には `notify` ジョブがありません（Summary と注釈は届きますが、Issue は立ちません）。`deploy init --force` で再生成するか、`build.yml` を次のように手で直します。
+
+1. build ジョブの doctor に `--report` を付け、その直後に報告のアップロードを足す（doctor のステップが無ければ fetch の直後に足す）:
+
+   ```yaml
+         - run: npx cosense-site doctor --report "${{ runner.temp }}/site-health"
+         - name: Upload health report
+           if: ${{ !cancelled() }}
+           uses: actions/upload-artifact@v7
+           with:
+             name: site-health
+             path: ${{ runner.temp }}/site-health
+             if-no-files-found: ignore
+             retention-days: 7
+   ```
+
+2. `jobs:` の最後に `notify` ジョブを足す:
+
+   ```yaml
+     notify:
+       needs: [build, deploy]
+       if: ${{ !cancelled() }}
+       runs-on: ubuntu-latest
+       permissions:
+         issues: write
+       steps:
+         - name: Download health report
+           continue-on-error: true
+           uses: actions/download-artifact@v8
+           with:
+             name: site-health
+             path: ${{ runner.temp }}/site-health
+
+         - uses: actions/setup-node@v7
+           with:
+             node-version: 24
+
+         - name: Notify via the site-health Issue
+           continue-on-error: true
+           run: >-
+             npx --yes -p @cosense-site-kit/cli@0 cosense-site notify
+             --report "$RUNNER_TEMP/site-health"
+             --build-result "$BUILD_RESULT"
+             --deploy-result "$DEPLOY_RESULT"
+           env:
+             GITHUB_TOKEN: ${{ github.token }}
+             BUILD_RESULT: ${{ needs.build.result }}
+             DEPLOY_RESULT: ${{ needs.deploy.result }}
+   ```
+
+ジョブ名が `build` / `deploy` でない場合は、`needs` と `needs.<ジョブ名>.result` を合わせてください。ビルドと公開が 1 つのジョブにまとまっている場合は、`needs: [<そのジョブ>]` とし、`--build-result` と `--deploy-result` の両方に同じジョブの結果を渡します。
 
 ### 依存のインストール
 

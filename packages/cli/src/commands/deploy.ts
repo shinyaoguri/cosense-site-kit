@@ -13,6 +13,8 @@ export interface DeployInitOptions {
   force?: boolean;
   /** Include the pre-publish `cosense-site doctor` gate in the workflow. Default: true. */
   doctor?: boolean;
+  /** Include the site-health Issue notification job. Default: true. */
+  notify?: boolean;
   /**
    * Write the workflow to `<repoRoot>/.github/workflows/` with steps scoped
    * to this subdirectory. Useful when the site lives under e.g. /site in a
@@ -51,6 +53,7 @@ export async function runDeployInit(opts: DeployInitOptions): Promise<void> {
     schedule,
     workingDirectory: opts.workingDirectory,
     doctor: opts.doctor,
+    notify: opts.notify,
     frameworkDev: opts.frameworkDev,
   });
   const workflowPath = resolve(repoRoot, ".github/workflows/build.yml");

@@ -406,3 +406,118 @@ describe("generateWranglerJsonc", () => {
     expect(parsed.compatibility_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 });
+
+describe("generated site-health notification (#222)", () => {
+  const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../../..");
+  const targets = ["cloudflare-workers", "github-pages"] as const;
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub Actions ${{ }} expression
+  const REPORT = '--report "${{ runner.temp }}/site-health"';
+
+  /** One `- name: <name>` step of a job, up to the next step or blank line. */
+  function step(block: string, name: string): string {
+    const m = new RegExp(`^ {6}- name: ${name}\\n(?: {8,}.*\\n)*`, "m").exec(block);
+    if (!m) throw new Error(`no step "${name}"`);
+    return m[0];
+  }
+
+  it("adds a notify job after build and deploy by default", () => {
+    for (const target of targets) {
+      const yml = generateGithubActionsWorkflow({ target });
+      const notify = splitJobs(yml).get("notify");
+      expect(notify, target).toBeDefined();
+      expect(notify).toContain("needs: [build, deploy]");
+      // A failed build is the main thing to report, so not `if: success()`.
+      expect(notify).toMatch(/^ {4}if: \$\{\{ !cancelled\(\) \}\}$/m);
+      expect(notify).toContain("npx --yes -p @cosense-site-kit/cli@0 cosense-site notify");
+      expect(notify).toContain('--build-result "$BUILD_RESULT"');
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub Actions ${{ }} expression
+      expect(notify).toContain("BUILD_RESULT: ${{ needs.build.result }}");
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub Actions ${{ }} expression
+      expect(notify).toContain("DEPLOY_RESULT: ${{ needs.deploy.result }}");
+    }
+  });
+
+  it("isolates the notify job: issues:write only, nothing installed but the CLI", () => {
+    for (const target of targets) {
+      for (const yml of [
+        generateGithubActionsWorkflow({ target }),
+        generateGithubActionsWorkflow({ target, workingDirectory: "site", frameworkDev: true }),
+      ]) {
+        const notify = splitJobs(yml).get("notify") ?? "";
+        expect(permissionsFor(yml, notify).trim()).toBe("issues: write");
+        expect(notify).not.toContain("actions/checkout");
+        expect(notify).not.toMatch(/npm (ci|install)/);
+        expect(notify).not.toContain("secrets.");
+        // No other job is handed issues access.
+        for (const [name, block] of splitJobs(yml)) {
+          if (name !== "notify") expect(permissionsFor(yml, block)).not.toContain("issues");
+        }
+      }
+    }
+  });
+
+  it("never lets a notification fail the run", () => {
+    for (const target of targets) {
+      const notify = splitJobs(generateGithubActionsWorkflow({ target })).get("notify") ?? "";
+      expect(step(notify, "Download health report")).toContain("continue-on-error: true");
+      expect(step(notify, "Notify via the site-health Issue")).toContain("continue-on-error: true");
+    }
+  });
+
+  it("hands doctor's report to the notify job, even when doctor stops the build", () => {
+    for (const target of targets) {
+      const yml = generateGithubActionsWorkflow({ target });
+      const build = splitJobs(yml).get("build") ?? "";
+      expect(build).toContain(`npx cosense-site doctor ${REPORT}`);
+      const upload = step(build, "Upload health report");
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub Actions ${{ }} expression
+      expect(upload).toContain("if: ${{ !cancelled() }}");
+      expect(upload).toContain("if-no-files-found: ignore");
+      expect(upload).toContain("name: site-health");
+      // Uploaded before the site build, so a failing astro build still ships it.
+      expect(build.indexOf("Upload health report")).toBeLessThan(build.indexOf("astro build"));
+      const notify = splitJobs(yml).get("notify") ?? "";
+      expect(step(notify, "Download health report")).toContain("name: site-health");
+      expect(notify).toContain('--report "$RUNNER_TEMP/site-health"');
+    }
+  });
+
+  it("drops the report plumbing but keeps notify when doctor is off", () => {
+    for (const target of targets) {
+      const yml = generateGithubActionsWorkflow({ target, doctor: false });
+      expect(yml).not.toContain("site-health\n");
+      expect(yml).not.toContain("--report");
+      expect(yml).not.toContain("Download health report");
+      expect(splitJobs(yml).get("notify")).toContain("cosense-site notify");
+    }
+  });
+
+  it("omits notification entirely when notify is false", () => {
+    for (const target of targets) {
+      const yml = generateGithubActionsWorkflow({ target, notify: false });
+      expect(splitJobs(yml).has("notify")).toBe(false);
+      expect(yml).not.toContain("issues:");
+      expect(yml).not.toContain("--report");
+      expect(yml).not.toContain("Upload health report");
+      expect(yml).toContain("npx cosense-site doctor\n");
+    }
+  });
+
+  it("keeps the dogfood build.yml's notification in sync with the generator", () => {
+    // The dogfood workflow is hand-maintained (its build job differs: source
+    // build, npm cache, fixed base), but the notification plumbing must be the
+    // generator's, byte for byte.
+    const dogfood = readFileSync(join(repoRoot, ".github/workflows/build.yml"), "utf8");
+    const generated = generateGithubActionsWorkflow({
+      target: "github-pages",
+      workingDirectory: "site",
+      frameworkDev: true,
+    });
+    const [dJobs, gJobs] = [splitJobs(dogfood), splitJobs(generated)];
+    expect(dJobs.get("notify")).toBe(gJobs.get("notify"));
+    const [dBuild, gBuild] = [dJobs.get("build") ?? "", gJobs.get("build") ?? ""];
+    expect(step(dBuild, "Upload health report")).toBe(step(gBuild, "Upload health report"));
+    const doctorLine = /^ {6}- run: .* doctor .*$/m;
+    expect(doctorLine.exec(dBuild)?.[0]).toBe(doctorLine.exec(gBuild)?.[0]);
+  });
+});
