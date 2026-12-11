@@ -54,7 +54,16 @@ jobs:
         working-directory: ${{ github.workspace }}
       - run: node ${{ github.workspace }}/packages/cli/dist/index.js fetch
       # Pre-publish gate: doctor exits 1 only on fail checks (warnings exit 0).
-      - run: node ${{ github.workspace }}/packages/cli/dist/index.js doctor
+      # Its report goes to the notify job below, even when it stopped the build.
+      - run: node ${{ github.workspace }}/packages/cli/dist/index.js doctor --report "${{ runner.temp }}/site-health"
+      - name: Upload health report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: site-health
+          path: ${{ runner.temp }}/site-health
+          if-no-files-found: ignore
+          retention-days: 7
       - run: npx astro build
 
       - name: Upload Pages artifact
@@ -75,3 +84,36 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v5
+
+  notify:
+    needs: [build, deploy]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    # Only issues:write — and this job installs nothing but the CLI, so the
+    # site's dependencies never run with this token.
+    permissions:
+      issues: write
+    steps:
+      # Missing when the build failed before doctor ran; notify handles that.
+      - name: Download health report
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: site-health
+          path: ${{ runner.temp }}/site-health
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Notify via the site-health Issue
+        continue-on-error: true
+        run: >-
+          npx --yes -p @cosense-site-kit/cli@0 cosense-site notify
+          --report "$RUNNER_TEMP/site-health"
+          --build-result "$BUILD_RESULT"
+          --deploy-result "$DEPLOY_RESULT"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}

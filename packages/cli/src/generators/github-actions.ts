@@ -50,6 +50,13 @@ export interface GithubActionsOptions {
    * broken deploy without over-blocking cron on mere warnings. Default: true.
    */
   doctor?: boolean;
+  /**
+   * Add a `notify` job that opens, updates or closes a `site-health` Issue in
+   * the site's own repository from the build's outcome (#222). The build job
+   * hands it doctor's report as an artifact; the job itself installs nothing
+   * but the CLI and holds only `issues: write`. Default: true.
+   */
+  notify?: boolean;
 }
 
 // A cron string is interpolated into the workflow; a malformed one produces a
@@ -89,23 +96,19 @@ export function generateGithubActionsWorkflow(opts: GithubActionsOptions): strin
   // for every consumer whose site lived in a subdir — which always failed.
   const buildWorkspaces = opts.frameworkDev === true;
   const doctor = opts.doctor !== false;
+  const notify = opts.notify !== false;
 
-  if (opts.target === "github-pages") {
-    return renderPagesWorkflow({
-      schedule,
-      nodeVersion,
-      workingDirectory: wd,
-      buildWorkspaces,
-      doctor,
-    });
-  }
-  return renderCloudflareWorkflow({
+  const args: RenderArgs = {
     schedule,
     nodeVersion,
     workingDirectory: wd,
     buildWorkspaces,
     doctor,
-  });
+    notify,
+  };
+  const workflow =
+    opts.target === "github-pages" ? renderPagesWorkflow(args) : renderCloudflareWorkflow(args);
+  return notify ? `${workflow}${renderNotifyJob(args)}` : workflow;
 }
 
 interface RenderArgs {
@@ -114,6 +117,7 @@ interface RenderArgs {
   workingDirectory: string | null;
   buildWorkspaces: boolean;
   doctor: boolean;
+  notify: boolean;
 }
 
 function buildStep(a: RenderArgs): string {
@@ -170,9 +174,82 @@ function cliInvocation(a: RenderArgs): string {
 // between Astro 5 and 6) and runs in the job's working-directory.
 function renderRunSteps(a: RenderArgs, pagesEnv = false): string {
   const cli = cliInvocation(a);
-  const doctorStep = a.doctor ? `\n      - run: ${cli} doctor` : "";
-  return `      - run: ${cli} fetch${doctorStep}
+  return `      - run: ${cli} fetch${doctorSteps(a)}
       - run: npx astro build${pagesBuildEnv(pagesEnv)}`;
+}
+
+// Where doctor writes health.json / health.md for the notify job. Under
+// runner.temp rather than the working directory so the same absolute path
+// works for doctor (scoped to a subdirectory site) and upload-artifact (which
+// resolves paths from the workspace root).
+// biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub Actions ${{ }} expression, not a JS template
+const REPORT_DIR = "${{ runner.temp }}/site-health";
+const REPORT_ARTIFACT = "site-health";
+
+function doctorSteps(a: RenderArgs): string {
+  if (!a.doctor) return "";
+  const cli = cliInvocation(a);
+  if (!a.notify) return `\n      - run: ${cli} doctor`;
+  // The upload runs even when doctor stopped the build: that is exactly the
+  // report the notify job has to explain. Nothing to upload (fetch failed
+  // before doctor ran) is fine — notify reports that case from the job result.
+  return `
+      - run: ${cli} doctor --report "${REPORT_DIR}"
+      - name: Upload health report
+        if: \${{ !cancelled() }}
+        uses: ${ACTION_VERSIONS.uploadArtifact}
+        with:
+          name: ${REPORT_ARTIFACT}
+          path: ${REPORT_DIR}
+          if-no-files-found: ignore
+          retention-days: 7`;
+}
+
+// The notify job. It needs the results of both jobs, runs unless the run was
+// cancelled (a failed build is the main thing to report), and is isolated from
+// the site's dependencies: no checkout, no npm install — npx fetches only the
+// CLI, and `@0` takes the newest 0.x so notification fixes reach existing
+// sites without editing this file. It never fails the run: the CLI turns API
+// errors into warnings, and continue-on-error covers npx itself (a registry
+// outage, or a CLI too old to know `notify`).
+function renderNotifyJob(a: RenderArgs): string {
+  const download = a.doctor
+    ? `
+      # Missing when the build failed before doctor ran; notify handles that.
+      - name: Download health report
+        continue-on-error: true
+        uses: ${ACTION_VERSIONS.downloadArtifact}
+        with:
+          name: ${REPORT_ARTIFACT}
+          path: ${REPORT_DIR}
+`
+    : "";
+  const report = a.doctor ? `\n          --report "$RUNNER_TEMP/site-health"` : "";
+  return `
+  notify:
+    needs: [build, deploy]
+    if: \${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    # Only issues:write — and this job installs nothing but the CLI, so the
+    # site's dependencies never run with this token.
+    permissions:
+      issues: write
+    steps:${download}
+      - uses: ${ACTION_VERSIONS.setupNode}
+        with:
+          node-version: ${a.nodeVersion}
+
+      - name: Notify via the site-health Issue
+        continue-on-error: true
+        run: >-
+          npx --yes -p @cosense-site-kit/cli@0 cosense-site notify${report}
+          --build-result "$BUILD_RESULT"
+          --deploy-result "$DEPLOY_RESULT"
+        env:
+          GITHUB_TOKEN: \${{ github.token }}
+          BUILD_RESULT: \${{ needs.build.result }}
+          DEPLOY_RESULT: \${{ needs.deploy.result }}
+`;
 }
 
 // On GitHub Pages, feed configure-pages' detected base_path/origin to the build
