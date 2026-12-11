@@ -10,7 +10,7 @@ import { emitHealth } from "../src/health/output";
 const warn: DoctorCheck = {
   name: "Internal page links resolve",
   status: "warn",
-  message: "1 broken page link target(s)",
+  message: "1 link target(s) point to unpublished pages",
   details: ['"x"'],
 };
 
@@ -37,7 +37,7 @@ describe("annotationsFor", () => {
     const pass: DoctorCheck = { name: "A", status: "pass", message: "ok" };
     const lines = annotationsFor([pass, warn, fail]);
     expect(lines).toHaveLength(2);
-    expect(lines[0]).toMatch(/^::warning title=リンク切れ/);
+    expect(lines[0]).toMatch(/^::warning title=リンク先のページが公開されていない/);
     expect(lines[1]).toMatch(/^::error /);
   });
 
@@ -110,7 +110,7 @@ describe("emitHealth", () => {
       summaryWhenOk: false,
     });
     expect(printed).toHaveLength(1);
-    expect(await readFile(summaryFile, "utf8")).toContain("リンク切れ");
+    expect(await readFile(summaryFile, "utf8")).toContain("リンク先のページが公開されていない");
   });
 
   it("skips the summary of a clean run unless asked (fetch vs doctor)", async () => {

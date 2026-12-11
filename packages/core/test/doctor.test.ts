@@ -146,32 +146,61 @@ describe("runDoctor", () => {
     expect(find(report, "Posts tag has content").status).toBe("pass");
   });
 
-  it("warns about broken internal page links", async () => {
+  it("warns about links to pages that exist on Cosense but are unpublished", async () => {
     const config = baseConfig();
     const source = stubSource([
       rawPage({
         id: "a",
         title: "Home",
-        text: "Home\n#publish\nsee [Ghost] and [Visible]",
+        text: "Home\n#publish\nsee [Secret], [Ghost] and [Visible]",
       }),
       rawPage({ id: "b", title: "Visible", text: "Visible\n#publish" }),
+      rawPage({ id: "c", title: "Secret", text: "Secret\nno publish tag" }),
     ]);
     const report = await runDoctor({ config, source });
     const check = find(report, "Internal page links resolve");
     expect(check.status).toBe("warn");
-    expect(check.message).toMatch(/1 broken/);
+    expect(check.message).toMatch(/1 link target\(s\) point to unpublished pages/);
+    expect(check.details).toEqual(['"Secret" referenced by 1 page(s) ("Home")']);
   });
 
-  it("warns about broken links inside quote blocks", async () => {
+  it("matches unpublished titles case-insensitively, like Cosense links", async () => {
     const config = baseConfig();
     const source = stubSource([
-      rawPage({ id: "a", title: "Home", text: "Home\n#publish\n> see [Ghost]" }),
+      rawPage({ id: "a", title: "Home", text: "Home\n#publish\nsee [SECRET PAGE]" }),
+      rawPage({ id: "c", title: "Secret Page", text: "Secret Page\ndraft" }),
+    ]);
+    const report = await runDoctor({ config, source });
+    expect(find(report, "Internal page links resolve").status).toBe("warn");
+    expect(find(report, "Links to uncreated pages").details ?? []).toEqual([]);
+  });
+
+  it("finds unpublished-page links inside quote blocks", async () => {
+    const config = baseConfig();
+    const source = stubSource([
+      rawPage({ id: "a", title: "Home", text: "Home\n#publish\n> see [Secret]" }),
+      rawPage({ id: "c", title: "Secret", text: "Secret" }),
+    ]);
+    const report = await runDoctor({ config, source });
+    const check = find(report, "Internal page links resolve");
+    expect(check.status).toBe("warn");
+    expect(check.details?.join(" ")).toContain("Secret");
+  });
+
+  it("does not warn about links to pages that don't exist on Cosense (lists them as info)", async () => {
+    // Linking a not-yet-written page is ordinary Cosense style, and the theme
+    // renders it as plain text, so it is not something to alert the owner about.
+    const config = baseConfig();
+    const source = stubSource([
+      rawPage({ id: "a", title: "Home", text: "Home\n#publish\nsee [Ghost] and [Visible]" }),
       rawPage({ id: "b", title: "Visible", text: "Visible\n#publish" }),
     ]);
     const report = await runDoctor({ config, source });
-    const check = find(report, "Internal page links resolve");
-    expect(check.status).toBe("warn");
-    expect(check.details?.join(" ")).toContain("Ghost");
+    expect(find(report, "Internal page links resolve").status).toBe("pass");
+    const info = find(report, "Links to uncreated pages");
+    expect(info.status).toBe("pass");
+    expect(info.message).toMatch(/1 link target\(s\)/);
+    expect(info.details).toEqual(['"Ghost" referenced by 1 page(s) ("Home")']);
   });
 
   it("fails the site-config check when the .site YAML is broken (not a silent pass)", async () => {

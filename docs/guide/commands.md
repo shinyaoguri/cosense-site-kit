@@ -71,8 +71,11 @@ Doctor report for "my-project"
   ✓ Posts tag has content  4 page(s) tagged #post
   ✓ No orphan posts  every #post page is published
   ✓ Redirect destinations exist  no redirects
-  ⚠ Internal page links resolve  4 broken page link target(s)
+  ⚠ Internal page links resolve  1 link target(s) point to unpublished pages
       · "Old Topic" referenced by 2 page(s) ("Notes", "Roadmap")
+  ✓ Links to uncreated pages  2 link target(s) not on Cosense (shown as plain text)
+      · "読んだ本" referenced by 1 page(s) ("Reading")
+      · "Someday" referenced by 1 page(s) ("Roadmap")
   ✓ Template usage  2 templates in use
       · 20× page
       · 3× profile
@@ -81,8 +84,13 @@ Doctor report for "my-project"
   ✓ No draft leak  no excluded-tag pages published
   ✓ Site data lives in Cosense  no site data in the repository
 
-Summary: 13 ok, 1 warn, 1 fail
+Summary: 14 ok, 1 warn, 1 fail
 ```
+
+内部リンクは、リンク先によって扱いが分かれます。
+
+- **Cosense にはあるのに `#publish` が付いていないページへのリンク**は `Internal page links resolve` の `warn` になります。Cosense では読めるのにサイトではリンクにならず、ただの文字になるので、`#publish` の付け忘れの可能性が高いからです
+- **Cosense にまだ無いページへのリンク**は `Links to uncreated pages` に一覧されるだけで、警告になりません。キーワードとしてリンクを張るのは Cosense でよく使う書き方で、サイトでも文字として表示されるだけだからです（判断の経緯は [ADR 0010](../decisions/0010-uncreated-page-links-are-not-warnings.md)）
 
 最後の `Site data lives in Cosense` は、Cosense ではなくサイトのリポジトリ側を見る検査です。cosense-site-kit ではページやデータは Cosense 側に書くので、リポジトリに次のものがあると `warn` を出します（`git ls-files` に載るファイルだけを見ます。gitignore 済みの生成物は対象外）:
 
