@@ -10,6 +10,8 @@ import { parse as parseYaml } from "yaml";
 // PR is stuck), and losing the dispatch that runs ci.yml on the "chore: version
 // packages" PR — that PR is opened with GITHUB_TOKEN, which never triggers
 // pull_request workflows, so without the dispatch no release could be merged.
+// The dispatched run must also report back as a commit status, since its check
+// run is not attached to the PR.
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const readText = (relative: string): string => readFileSync(join(repoRoot, relative), "utf8");
@@ -74,6 +76,56 @@ describe("the Version Packages PR gets the required checks", () => {
     expect(env).toContain("needs.release.outputs.pr-number");
     const releaseJob = release.jobs.release as Job & { outputs?: Record<string, string> };
     expect(releaseJob.outputs?.["pr-number"]).toMatch(/steps\.changesets\.outputs\.pr-number/);
+  });
+
+  // A check run from workflow_dispatch has no pull request attached, so it
+  // does not satisfy the PR's required check — only a commit status of the
+  // same name does. Verified on #235 after #239 (see #238).
+  const reporters = Object.entries(ci.jobs).filter(([, job]) =>
+    job.steps.some((s) => /\/statuses\//.test(s.run ?? "")),
+  );
+
+  const reporter = (): Job & { if?: string } => {
+    const entry = reporters[0];
+    if (!entry) throw new Error("no ci.yml job writes a commit status");
+    return entry[1];
+  };
+
+  it("ci.yml mirrors a dispatched run's result as a commit status for each required check", () => {
+    expect(reporters.map(([name]) => name)).toHaveLength(1);
+    const job = reporter();
+    const script = job.steps.map((s) => s.run ?? "").join("\n");
+    for (const context of requiredContexts) {
+      expect([job.needs].flat()).toContain(context);
+      expect(script).toMatch(new RegExp(`-f context=${context}\\b`));
+    }
+    // The status must land on the commit that was checked (the PR head).
+    expect(script).toContain("/statuses/$SHA");
+    const sha = job.steps.map((s) => s.env?.SHA).find(Boolean);
+    expect(sha).toMatch(/^\$\{\{\s*github\.sha\s*\}\}$/);
+  });
+
+  it("reports only on workflow_dispatch, and also when the check failed", () => {
+    const condition = reporter().if ?? "";
+    expect(condition).toContain("github.event_name == 'workflow_dispatch'");
+    // Without a status function the job is skipped whenever `check` fails, so
+    // a broken release PR would show "missing" instead of "failed".
+    expect(condition).toMatch(/!cancelled\(\)|always\(\)/);
+  });
+
+  it("only the reporting job writes, and it runs no third-party code", () => {
+    const job = reporter();
+    expect(job.permissions).toEqual({ statuses: "write" });
+    expect(job.steps.every((s) => s.uses === undefined)).toBe(true);
+    const workflowPermissions = (ci as Workflow & { permissions?: Record<string, string> })
+      .permissions;
+    expect(workflowPermissions).toEqual({ contents: "read" });
+    for (const [name, other] of Object.entries(ci.jobs)) {
+      if (other === job) continue;
+      for (const [scope, level] of Object.entries(other.permissions ?? {})) {
+        expect(level, `${name}: ${scope} must be read-only`).toBe("read");
+      }
+    }
   });
 
   it("the dispatching job can start a workflow and nothing more", () => {
