@@ -1,6 +1,6 @@
 {
   "name": "@cosense-site-kit/theme-default",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "description": "Default theme for cosense-site-kit",
   "license": "MIT",
   "repository": {
@@ -35,8 +35,8 @@
     "astro": "^5.0.0 || ^6.0.0 || ^7.0.0"
   },
   "dependencies": {
-    "@cosense-site-kit/core": "^0.4.7",
-    "@cosense-site-kit/theme-utils": "^0.5.3",
+    "@cosense-site-kit/core": "^0.4.9",
+    "@cosense-site-kit/theme-utils": "^0.5.4",
     "pagefind": "^1.6.0"
   },
   "devDependencies": {

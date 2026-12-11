@@ -1,18 +1,35 @@
 # @cosense-site-kit/theme-default
 
+## 0.8.3
+
+### Patch Changes
+
+- 66450b3: 大文字小文字だけが違うタグ (`#post` と `#Post`) を 1 つのタグページにまとめる。これまでは `/tags/post` と `/tags/Post` に一覧が割れ、macOS など大文字小文字を区別しないファイルシステムでビルドすると出力が衝突して片方の一覧が消えていた。
+
+  - theme-utils: タグページの slug を返す `tagSlug()` と、表記違いを束ねる `groupByTag()` を追加。`PageContent` 内のタグのリンクは `tagSlug()` を通す
+  - theme-default: `/tags/[tag]`・sitemap・一覧カードのタグを上のヘルパー経由にした。見出しには最も多く使われている表記を出す
+
+  **URL が変わる**: 大文字を含むタグのページは `/tags/Blog` → `/tags/blog` のように小文字の URL になる。旧 URL へのリダイレクトは出さない。
+
+- Updated dependencies [2b10f20]
+- Updated dependencies [66450b3]
+  - @cosense-site-kit/core@0.4.9
+  - @cosense-site-kit/theme-utils@0.5.4
+
 ## 0.8.2
 
 ### Patch Changes
 
 - a4fdfb4: `dist/_headers` の CSP に `script-src 'self' 'wasm-unsafe-eval'` を加えました。Cosense の本文などから HTML に script が紛れ込んでも、実行されなくなります。
-  
+
   - この制限を保つため、統合は Astro による小さな script のインライン化を止め、script をすべて別ファイルとして出力します。theme-default の LinkPreview も、`is:inline` をやめて通常の script にしました。
   - **更新すると止まりうるもの**（Cloudflare Workers で配信しているサイトのみ）:
     - テーマに足した Google Analytics などの外部 script
     - Cloudflare Web Analytics の自動挿入
     - 自作テーマの `is:inline` script やイベントハンドラ属性
-  
+
     外部 script は `cosense({ csp: { scriptSrc: ["https://static.cloudflareinsights.com"] } })` のように許可元を足せば実行されます。script の制限そのものは `csp: false` で外せます。
+
 - Updated dependencies [3080462]
 - Updated dependencies [cab0bd6]
 - Updated dependencies [3eb17a9]
