@@ -105,12 +105,7 @@ export class CosenseApi {
       },
       {
         signal: externalSignal,
-        shouldRetry: (err) => {
-          if (err instanceof CosenseApiError) {
-            return err.status >= 500 || err.status === 429;
-          }
-          return true;
-        },
+        shouldRetry: (err) => isTransientCosenseError(err),
       },
     );
   }
@@ -122,7 +117,7 @@ export class CosenseApi {
 function validateShape<S extends z.ZodType>(schema: S, json: unknown, url: URL): z.infer<S> {
   const result = schema.safeParse(json);
   if (!result.success) {
-    throw new Error(
+    throw new CosenseResponseShapeError(
       `Cosense API returned an unexpected response shape from ${url}: ${z.prettifyError(result.error)}`,
     );
   }
@@ -137,4 +132,26 @@ export class CosenseApiError extends Error {
     super(message);
     this.name = "CosenseApiError";
   }
+}
+
+/** The API answered 2xx, but not in the shape this client understands. */
+export class CosenseResponseShapeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CosenseResponseShapeError";
+  }
+}
+
+/**
+ * Whether a request failure is the kind that may clear up on its own: a
+ * network error or timeout, a 5xx, or rate limiting (429). Retries use it, and
+ * so does the source's decision to degrade to the cache. A 404 or other 4xx
+ * (missing/private project, bad request) and a response-shape mismatch are
+ * permanent — retrying or hiding them behind the cache would only mask a
+ * misconfiguration.
+ */
+export function isTransientCosenseError(err: unknown): boolean {
+  if (err instanceof CosenseApiError) return err.status >= 500 || err.status === 429;
+  if (err instanceof CosenseResponseShapeError) return false;
+  return true;
 }

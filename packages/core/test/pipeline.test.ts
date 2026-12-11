@@ -340,6 +340,27 @@ describe("dedupeRefs", () => {
 });
 
 describe("buildIntermediate", () => {
+  it("collects a warning the source raises from list() into data.warnings", async () => {
+    // A source that degraded its list (e.g. Cosense down → cache) reports it
+    // through onWarn; the build must carry it to doctor and the build report.
+    const raw = rawPage({ id: "a", title: "A", text: "A\n#publish" });
+    const base = stubSource([raw]);
+    const source: SiteSource = {
+      ...base,
+      async list(opts) {
+        opts?.onWarn?.("list degraded");
+        return base.list(opts);
+      },
+    };
+    const config = defineCosenseSite({
+      site: { title: "T", baseUrl: "https://e.com" },
+      source: { type: "cosense", project: "p" },
+    });
+    const data = await buildIntermediate({ config, source });
+    expect(data.warnings).toContain("list degraded");
+    expect(data.pages.map((p) => p.title)).toEqual(["A"]);
+  });
+
   it("keeps a stable slug when list() returns a duplicate ref (pagination race)", async () => {
     // A page edited mid-fetch can appear in two list windows; without dedupe it
     // would be fetched twice and collapse to a single collision-suffixed slug

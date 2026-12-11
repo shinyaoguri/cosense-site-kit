@@ -67,22 +67,22 @@ export async function buildIntermediate(opts: BuildIntermediateOptions): Promise
   // zero pages. Fall back to the default rather than hang/empty.
   const concurrency = sanitizeConcurrency(opts.concurrency, 4);
 
-  // Dedupe by id before anything downstream: Cosense's list API paginates over
-  // an updated-desc window, so a page edited mid-fetch can appear in two windows.
-  // A duplicate would otherwise be fetched twice and — because assignSlugs keys
-  // its output Map by id — collapse to a single collision-suffixed slug (`A-2`),
-  // deleting the canonical `/A`. Keep the newest `updated` per id.
-  const refs = dedupeRefs(await source.list({ signal }));
-  opts.onProgress?.({ kind: "list", total: refs.length });
-
-  // Degraded-mode and data-quality notes (stale-cache fallback, pages deleted
-  // mid-build, slug collisions). Collected into data.warnings so doctor
-  // surfaces them.
+  // Degraded-mode and data-quality notes (list or pages served from the cache
+  // while the source is down, pages deleted mid-build, slug collisions).
+  // Collected into data.warnings so doctor surfaces them.
   const pipelineWarnings: string[] = [];
   const onWarn = (message: string) => {
     pipelineWarnings.push(message);
     opts.onProgress?.({ kind: "warn", message });
   };
+
+  // Dedupe by id before anything downstream: Cosense's list API paginates over
+  // an updated-desc window, so a page edited mid-fetch can appear in two windows.
+  // A duplicate would otherwise be fetched twice and — because assignSlugs keys
+  // its output Map by id — collapse to a single collision-suffixed slug (`A-2`),
+  // deleting the canonical `/A`. Keep the newest `updated` per id.
+  const refs = dedupeRefs(await source.list({ signal, onWarn }));
+  opts.onProgress?.({ kind: "list", total: refs.length });
 
   const raws: SourcePageRaw[] = [];
   let done = 0;

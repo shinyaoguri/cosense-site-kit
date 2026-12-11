@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { z } from "zod";
-import type { SourcePageRaw } from "../types";
+import type { SourcePageRaw, SourcePageRef } from "../types";
 
 // File-backed cache for fetched pages. Keyed by Cosense page id so renames
 // are still hits. Each entry stores its `updated` timestamp so an incremental
@@ -13,6 +13,15 @@ import type { SourcePageRaw } from "../types";
 export interface PageCache {
   get(id: string): Promise<SourcePageRaw | null>;
   set(page: SourcePageRaw): Promise<void>;
+  /**
+   * The page list from the last successful `list()`, or null when none was
+   * recorded (a cache from an older version) or the file is unreadable. The
+   * pages/ entries are never pruned — a page the author deleted keeps its
+   * entry — so this snapshot, not the set of cached pages, is what says which
+   * pages existed when Cosense was last reachable.
+   */
+  getLastList(): Promise<SourcePageRef[] | null>;
+  setLastList(refs: SourcePageRef[]): Promise<void>;
   dir(): string;
 }
 
@@ -33,6 +42,19 @@ const cachedPageSchema = z
     authors: z.array(z.string()).optional(),
   })
   .loose();
+
+const lastListSchema = z.object({
+  refs: z.array(
+    z
+      .object({
+        id: z.string(),
+        title: z.string(),
+        updated: z.number(),
+        sourceUrl: z.string(),
+      })
+      .loose(),
+  ),
+});
 
 export function createPageCache(cacheDir: string): PageCache {
   return {
@@ -64,14 +86,48 @@ export function createPageCache(cacheDir: string): PageCache {
       // Never write outside cacheDir for a spoofed/garbage id (see get()).
       if (!isSafeId(page.id)) return;
       const path = pagePath(cacheDir, page.id);
-      await mkdir(dirname(path), { recursive: true });
-      // Write-then-rename so an interrupted build can't leave a truncated
-      // entry behind (rename within a directory is atomic on POSIX).
-      const tmp = `${path}.tmp-${process.pid}`;
-      await writeFile(tmp, `${JSON.stringify(page, null, 2)}\n`);
-      await rename(tmp, path);
+      await writeAtomic(path, `${JSON.stringify(page, null, 2)}\n`);
+    },
+
+    async getLastList() {
+      let buf: string;
+      try {
+        buf = await readFile(lastListPath(cacheDir), "utf8");
+      } catch (err) {
+        if (isNotFound(err)) return null;
+        throw err;
+      }
+      try {
+        const parsed = lastListSchema.safeParse(JSON.parse(buf));
+        return parsed.success ? parsed.data.refs : null;
+      } catch {
+        return null;
+      }
+    },
+
+    async setLastList(refs) {
+      const slim = refs.map(({ id, title, updated, sourceUrl }) => ({
+        id,
+        title,
+        updated,
+        sourceUrl,
+      }));
+      await writeAtomic(lastListPath(cacheDir), `${JSON.stringify({ refs: slim })}\n`);
     },
   };
+}
+
+// Write-then-rename so an interrupted build can't leave a truncated file
+// behind (rename within a directory is atomic on POSIX).
+async function writeAtomic(path: string, body: string): Promise<void> {
+  await mkdir(dirname(path), { recursive: true });
+  const tmp = `${path}.tmp-${process.pid}`;
+  await writeFile(tmp, body);
+  await rename(tmp, path);
+}
+
+function lastListPath(dir: string): string {
+  return join(dir, "list.json");
 }
 
 // A page id becomes part of a file path, so it must contain no path separators
