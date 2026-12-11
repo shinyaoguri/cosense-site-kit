@@ -1,5 +1,24 @@
 # @cosense-site-kit/cli
 
+## 0.1.16
+
+### Patch Changes
+
+- ca425a5: `cosense-site doctor` の `Site data lives in Cosense` の検出範囲を広げた。cosense-theme-starter の `npm run check` が持っていた検査を取り込み、`src/` 全体と `theme/`（vendored テーマの置き場）の Markdown、`theme/` のデータファイル、`cosenseLoader` で読み込まないコレクションも `warn` にする。
+
+  `--strict-repo-content` を付けると、この検査だけが `warn` ではなく `fail`（exit code 1）になる。リポジトリにデータを置かない原則を CI で守らせたいテンプレート向け。既定は `warn` のまま。
+
+- cb13e3a: `cosense-site doctor` に、サイトのリポジトリ側を見る検査 `Site data lives in Cosense` を追加。cosense-site-kit ではページやデータは Cosense 側に書くので、リポジトリに `src/pages/` の下のページ本文（`.md` など）、`src/content/` の下のファイル、`src/` の下のデータファイル（`.json` / `.yaml` など）、`astro/loaders` を使う `src/content.config.*` があると `warn` を出す。`git ls-files` に載るファイルだけを見るので、gitignore 済みの生成物は対象外。`warn` だけなので公開は止まらない。
+
+  GitHub Actions の Summary で doctor の警告の見出しを「一部が正しく取り込めていない可能性があります」から「確認が必要な点があります」に変えた。取り込みとは関係のない警告も出るようになったため。
+
+- bc9dee1: `cosense-site notify` を追加した。サイトの自動ビルドで問題（doctor の警告、公開の停止、取り込み・生成・公開の失敗）が見つかると、サイトのリポジトリ自身に `site-health` ラベルの Issue を立てる。問題が変わったときだけコメントし、同じ問題が続く間は黙り、解消したら閉じる。Issues が無効なリポジトリや API の失敗では注釈を出すだけで、ビルドは赤くしない。
+
+  `cosense-site deploy init` が生成する workflow は、既定で doctor の報告（`doctor --report`）を artifact に上げ、`issues: write` だけを持つ `notify` ジョブでこのコマンドを実行する。`notify` ジョブは checkout も依存のインストールもせず、CLI だけを `npx` で取得する。`--no-notify` で外せる。既存の workflow で有効にする手順は `docs/guide/deploy.md` の「異常の通知」を参照。
+
+- Updated dependencies [2b10f20]
+  - @cosense-site-kit/core@0.4.9
+
 ## 0.1.15
 
 ### Patch Changes
