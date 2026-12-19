@@ -1,0 +1,22 @@
+# 開発規約の共通の核の検査。中身は shinyaoguri/claude-plugins の .github/workflows/repo-core.yml
+name: repo-core
+
+on:
+  pull_request:
+    # edited / labeled: タイトル・本文・ラベルを直したら、自動で検査し直す
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+concurrency:
+  group: repo-core-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  repo-core:
+    uses: shinyaoguri/claude-plugins/.github/workflows/repo-core.yml@main
+    with:
+      require-issue: true
