@@ -1,5 +1,13 @@
 # @cosense-site-kit/core
 
+## 0.4.10
+
+### Patch Changes
+
+- 124b190: doctor のリンク切れの警告を、Cosense にあるのに `#publish` が付いていないページへのリンクだけに絞りました。Cosense にまだ無いページへのリンクは、Cosense でよく使う書き方なので警告にせず、新しい check「Links to uncreated pages」に一覧するだけにします。これで、Cosense らしく書いたサイトで site-health の Issue が閉じなくなることがなくなります。
+- 2491be8: Cosense のページ取得 API の変更（2026-12-18 頃から旧 URL が全ページで 404 を返す）に対応し、v2 の URL から取得するようにしました。あわせて、一覧に載っているページが 404 になったときは「削除された」とみなして読み飛ばさず、ビルドを失敗させます。ページの欠けたサイトが公開されず、前回の公開内容が残ります。
+- ef8be28: 記法パーサ `@progfay/scrapbox-parser` を 10.1.1 に固定しました。2026-12-21 に公開された 10.1.2 は中身（`dist/`）が入っておらず、lockfile の無いサイトのビルドが `ERR_MODULE_NOT_FOUND` で失敗していました。今後のパーサの更新は、cosense-site-kit の CI を通ったものだけが届きます。
+
 ## 0.4.9
 
 ### Patch Changes
