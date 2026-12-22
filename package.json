@@ -23,9 +23,9 @@
     "test:upstream": "vitest run --config vitest.upstream.config.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
-    "@changesets/cli": "^3.1.0",
-    "@types/node": "^26.6.11",
+    "@biomejs/biome": "^2.6.11",
+    "@changesets/cli": "^3.2.0",
+    "@types/node": "^26.6.12",
     "tsup": "^9.0.0",
     "typescript": "^5.7.2",
     "vitest": "^5.1.2",
