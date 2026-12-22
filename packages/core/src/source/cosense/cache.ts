@@ -1,6 +1,7 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { z } from "zod";
+import { writeAtomic } from "../../util/write-atomic";
 import type { SourcePageRaw, SourcePageRef } from "../types";
 
 // File-backed cache for fetched pages. Keyed by Cosense page id so renames
@@ -115,15 +116,6 @@ export function createPageCache(cacheDir: string): PageCache {
       await writeAtomic(lastListPath(cacheDir), `${JSON.stringify({ refs: slim })}\n`);
     },
   };
-}
-
-// Write-then-rename so an interrupted build can't leave a truncated file
-// behind (rename within a directory is atomic on POSIX).
-async function writeAtomic(path: string, body: string): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  const tmp = `${path}.tmp-${process.pid}`;
-  await writeFile(tmp, body);
-  await rename(tmp, path);
 }
 
 function lastListPath(dir: string): string {

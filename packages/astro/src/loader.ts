@@ -56,7 +56,12 @@ export function cosenseLoader(opts: CosenseLoaderOptions = {}): Loader {
       // (the fetch is differential, so re-running is cheap). In build, omit the
       // TTL so the whole build reuses one pipeline run.
       const ttlMs = isDev ? DEV_TTL_MS : undefined;
-      const built = await getSharedIntermediate({ ...opts, previewDrafts, ttlMs });
+      const built = await getSharedIntermediate({
+        ...opts,
+        previewDrafts,
+        lossGuard: isDev ? undefined : "check",
+        ttlMs,
+      });
       logger.info(`Loaded ${built.pages.length} page(s); excluded ${built.excluded.length}`);
       for (const w of built.warnings) warn(w);
 

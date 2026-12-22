@@ -454,3 +454,67 @@ describe("createCosenseSource list() fallback when Cosense is unreachable", () =
     expect(page?.text).toBe("A\nv2");
   });
 });
+
+// #261: the mirror of the 404 check. A page is only gone when the list and the
+// page endpoint agree.
+describe("createCosenseSource pages missing from the list", () => {
+  const fetchSpy = vi.spyOn(globalThis, "fetch");
+  let cacheDir: string;
+  const A = { id: "a", title: "A", updated: 1 };
+  const B = { id: "b", title: "B", updated: 1 };
+
+  // Answers by URL, so the tests don't depend on the order of requests.
+  function serve(lists: (typeof A)[][], page: () => Response) {
+    let n = 0;
+    fetchSpy.mockImplementation(async (input) =>
+      new URL(String(input)).pathname === "/api/pages/p"
+        ? listResponse(lists[Math.min(n++, lists.length - 1)] ?? [])
+        : page(),
+    );
+  }
+
+  beforeEach(async () => {
+    cacheDir = await mkdtemp(join(tmpdir(), "cosense-list-"));
+    serve([[A, B]], () => new Response("", { status: 500 }));
+    await createCosenseSource({ project: "p", cacheDir }).list();
+  });
+  afterEach(async () => {
+    fetchSpy.mockReset();
+    await rm(cacheDir, { recursive: true, force: true });
+  });
+
+  const list = () => createCosenseSource({ project: "p", cacheDir }).list();
+
+  it("fails when Cosense still serves the page, and keeps doing so", async () => {
+    serve([[A]], () => pageResponse({ ...B, text: "B" }));
+    await expect(list()).rejects.toThrow(/"B" is missing from the Cosense page list/);
+    await expect(list()).rejects.toThrow(/"B"/);
+  });
+
+  it("accepts a deleted page (404)", async () => {
+    serve([[A]], () => new Response("not found", { status: 404 }));
+    expect((await list()).map((r) => r.title)).toEqual(["A"]);
+  });
+
+  // A title that is only linked to answers 200 with an empty placeholder.
+  it.each([
+    ["a new id", { id: "new" }],
+    ["persistent: false", { id: "b", persistent: false }],
+  ])("accepts a deleted page other pages still link to (200, %s)", async (_, over) => {
+    const body = { title: "B", created: 1, updated: 2, lines: [], ...over };
+    serve([[A]], () => new Response(JSON.stringify(body), { status: 200 }));
+    expect((await list()).map((r) => r.title)).toEqual(["A"]);
+  });
+
+  it("uses the second list when the first one was read mid-change", async () => {
+    serve([[A], [A, B]], () => pageResponse({ ...B, text: "B" }));
+    expect((await list()).map((r) => r.title)).toEqual(["A", "B"]);
+  });
+
+  it("doesn't ask about a renamed page (same id)", async () => {
+    serve([[A, { ...B, title: "B2" }]], () => {
+      throw new Error("unexpected page request");
+    });
+    expect((await list()).map((r) => r.title)).toEqual(["A", "B2"]);
+  });
+});

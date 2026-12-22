@@ -47,6 +47,9 @@ export const cosensePageResponseSchema = z
     updated: z.number(),
     lines: z.array(z.object({ text: z.string() }).loose()),
     links: z.array(z.string()).optional(),
+    // false for a title that is only linked to, never written (or deleted):
+    // the API answers 200 with an empty placeholder page for those.
+    persistent: z.boolean().optional(),
   })
   .loose();
 
