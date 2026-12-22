@@ -71,7 +71,9 @@ export class CosenseApi {
         404,
       );
     }
-    const url = new URL(`${this.baseUrl}/pages/${encodeURIComponent(project)}/${encodedTitle}`);
+    // v2 is the page alone, without the related-pages list. The unversioned
+    // endpoint it replaced answers 404 for every page since 2026-12 (#258).
+    const url = new URL(`${this.baseUrl}/pages/v2/${encodeURIComponent(project)}/${encodedTitle}`);
     const json = await this.getJson<unknown>(url, signal);
     return validateShape(cosensePageResponseSchema, json, url);
   }

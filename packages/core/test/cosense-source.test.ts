@@ -151,6 +151,7 @@ describe("createCosenseSource cache freshness", () => {
 
   it("skips (returns null) when the page 404s — deleted between list and fetch", async () => {
     fetchSpy.mockResolvedValueOnce(new Response("not found", { status: 404 }));
+    fetchSpy.mockResolvedValueOnce(listResponse([{ id: "a", title: "A", updated: 1 }]));
     const source = createCosenseSource({ project: "p", cacheDir });
     const warnings: string[] = [];
     const page = await source.fetch(
@@ -160,6 +161,44 @@ describe("createCosenseSource cache freshness", () => {
     expect(page).toBeNull();
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain("Gone");
+  });
+
+  it("skips a page renamed between list and fetch (same id, new title)", async () => {
+    fetchSpy.mockResolvedValueOnce(new Response("not found", { status: 404 }));
+    fetchSpy.mockResolvedValueOnce(listResponse([{ id: "a", title: "New", updated: 2 }]));
+    const source = createCosenseSource({ project: "p", cacheDir });
+    const warnings: string[] = [];
+    const page = await source.fetch(
+      { id: "a", title: "Old", updated: 1, sourceUrl: "u" },
+      { onWarn: (m) => warnings.push(m) },
+    );
+    expect(page).toBeNull();
+    expect(warnings).toHaveLength(1);
+  });
+
+  it("fails when a page that 404s is still listed — the API changed, not the page", async () => {
+    // #258: the page endpoint 404'd for every page while the list kept working.
+    // Skipping them published a site without `.site` and most of its pages.
+    fetchSpy.mockResolvedValueOnce(new Response("not found", { status: 404 }));
+    fetchSpy.mockResolvedValueOnce(listResponse([{ id: "a", title: "A", updated: 1 }]));
+    const source = createCosenseSource({ project: "p", cacheDir });
+    const warnings: string[] = [];
+    await expect(
+      source.fetch(
+        { id: "a", title: "A", updated: 1, sourceUrl: "u" },
+        { onWarn: (m) => warnings.push(m) },
+      ),
+    ).rejects.toThrow(/"A".*404/);
+    expect(warnings).toEqual([]);
+  });
+
+  it("fails when a 404 can't be confirmed as a deletion", async () => {
+    fetchSpy.mockResolvedValueOnce(new Response("not found", { status: 404 }));
+    fetchSpy.mockResolvedValueOnce(new Response("bad", { status: 400 }));
+    const source = createCosenseSource({ project: "p", cacheDir });
+    await expect(source.fetch({ id: "a", title: "A", updated: 1, sourceUrl: "u" })).rejects.toThrow(
+      /400/,
+    );
   });
 
   it("skips a dot-only title with its own warning instead of calling it deleted", async () => {
@@ -187,6 +226,7 @@ describe("createCosenseSource cache freshness", () => {
 
     // The list said the page changed, but by fetch time it was deleted.
     fetchSpy.mockResolvedValueOnce(new Response("not found", { status: 404 }));
+    fetchSpy.mockResolvedValueOnce(listResponse([]));
     const page = await source.fetch(
       { id: "a", title: "A", updated: 1_700_000_500, sourceUrl: "u" },
       { onWarn: () => {} },
