@@ -272,3 +272,18 @@ describe("release.yml keeps third-party code away from publish credentials", () 
     }
   });
 });
+
+describe("the notation parser core ships with", () => {
+  // Consumers without a lockfile (the starter templates gitignore theirs) resolve
+  // core's dependencies fresh on every cron build. With a caret, a broken parser
+  // release reached them before this repo's CI ever ran it: 10.1.2 was published
+  // without its dist/ and every such site stopped building, while CI here stayed
+  // green on the lockfile's 10.1.1 (#260). An exact version means a parser bump
+  // only ships after a dependabot PR has passed CI.
+  it("is pinned to an exact version", () => {
+    const spec = readManifest("packages/core/package.json").dependencies?.[
+      "@progfay/scrapbox-parser"
+    ];
+    expect(spec).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+});
