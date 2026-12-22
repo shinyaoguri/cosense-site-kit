@@ -6,11 +6,14 @@ name: Upstream canary
 # so this runs the network canary (vitest.upstream.config.ts) on a schedule and
 # files an Issue when it breaks — a red scheduled run alone only notifies
 # whoever last edited the cron, and leaves no record.
+#
+# Daily, because every run missed is a day of broken consumer sites: #258
+# broke on a Friday and the weekly run only saw it the following Monday.
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: "41 2 * * 1"
+    - cron: "41 2 * * *"
 
 concurrency:
   group: upstream-canary
@@ -36,8 +39,40 @@ jobs:
 
       - run: npm run test:upstream
 
+  # What a site without a lockfile gets today: the packages as published, with
+  # their dependencies resolved fresh. Everything else here installs from our
+  # lockfile, so a dependency release that breaks consumers stays invisible
+  # (#260: scrapbox-parser 10.1.2 shipped without its dist/).
+  published:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # Outside the repository, or npm would link the workspace packages. site/
+      # depends on @cosense-site-kit/* as "*", which is the newest release here.
+      - name: Copy the docs site out of the workspace
+        run: cp -R site "$RUNNER_TEMP/site"
+
+      - run: npm install --no-audit --no-fund
+        working-directory: ${{ runner.temp }}/site
+
+      - run: npm ls @cosense-site-kit/core @progfay/scrapbox-parser
+        working-directory: ${{ runner.temp }}/site
+
+      - run: npx cosense-site fetch
+        working-directory: ${{ runner.temp }}/site
+
+      - run: npx astro build
+        working-directory: ${{ runner.temp }}/site
+
   report:
-    needs: canary
+    needs: [canary, published]
     if: failure()
     runs-on: ubuntu-latest
     # Only this job writes, and only to Issues.
@@ -58,10 +93,11 @@ jobs:
             gh issue comment "$number" --body "再び失敗しました: $RUN_URL"
           else
             gh issue create --label upstream-canary \
-              --title "upstream canary が失敗: Cosense API か記法パースの上流変更の疑い" \
+              --title "upstream canary が失敗: Cosense API・記法パース・依存パッケージの上流変更の疑い" \
               --body "定期実行の upstream canary が失敗しました: $RUN_URL
 
-          失敗したテスト名で切り分けます (対応手順は CONTRIBUTING の「上流変更の検知」)。
+          失敗したジョブとテスト名で切り分けます (対応手順は CONTRIBUTING の「上流変更の検知」)。
+          - published ジョブ → 公開済みの版を新しく入れたサイトが組み立てられない。lockfile の無い利用者のサイトも同じ状態
           - API still returns the optional fields… → Cosense API のレスポンスからフィールドが消えた
           - every supported notation still parses… → パーサの回帰、または Kitchen sink ページから記法が消えた"
           fi
