@@ -10,7 +10,7 @@ import { CosenseApi } from "../../src/source/cosense/api";
 // nothing throws, the page just renders worse).
 //
 // Not part of `npm test` (network). Run with `npm run test:upstream`; the
-// upstream-canary workflow runs it weekly and files an Issue on failure.
+// upstream-canary workflow runs it daily and files an Issue on failure.
 //
 // The probe is the dogfooding project's "Kitchen sink" page, which already
 // exists to show every notation the framework supports. Assertions are
