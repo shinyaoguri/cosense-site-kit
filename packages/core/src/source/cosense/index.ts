@@ -105,6 +105,15 @@ export function createCosenseSource(opts: CosenseSourceOptions): SiteSource & {
             );
             return null;
           }
+          if (await isStillListed(api, project, ref, signal)) {
+            // Not a deletion: the page endpoint itself is broken or has moved.
+            // Skipping would publish a site silently missing its pages (#258);
+            // failing leaves the last good deploy in place.
+            throw new Error(
+              `page "${ref.title}" is in the Cosense page list but fetching it returned 404. The Cosense API may have changed; stopping instead of publishing a site with missing pages. Try updating @cosense-site-kit/*, then building again.`,
+              { cause: err },
+            );
+          }
           // Deleted between list and fetch. Skip it — serving a stale cached
           // copy here would resurrect a page the author removed.
           onWarn?.(`page "${ref.title}" disappeared between list and fetch (404); skipped`);
@@ -136,6 +145,22 @@ export function createCosenseSource(opts: CosenseSourceOptions): SiteSource & {
       return raw;
     },
   };
+}
+
+// Whether the page a 404 was returned for still exists, going by a fresh list.
+// A renamed page keeps its id under a new title, so it doesn't count: its old
+// title is really gone. If the list fails too the error propagates — an
+// unconfirmed 404 must not be read as a deletion.
+async function isStillListed(
+  api: CosenseApi,
+  project: string,
+  ref: SourcePageRef,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  for await (const p of api.listAllPages(project, signal)) {
+    if (p.id === ref.id && p.title === ref.title) return true;
+  }
+  return false;
 }
 
 // The refs of the last successful list, narrowed to pages whose body is

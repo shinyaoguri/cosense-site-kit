@@ -104,7 +104,9 @@ describe("CosenseApi", () => {
     const api = new CosenseApi();
     await api.getPage("proj", "Hello World");
     const url = new URL(fetchSpy.mock.calls[0]![0] as URL);
-    expect(url.pathname).toBe("/api/pages/proj/Hello%20World");
+    // The unversioned /api/pages/:project/:title started answering 404 for every
+    // page in 2026-12 (#258).
+    expect(url.pathname).toBe("/api/pages/v2/proj/Hello%20World");
   });
 
   it("reports an actionable error when the list response shape is unexpected", async () => {
