@@ -17,6 +17,8 @@ export interface SharedIntermediateOptions {
   cacheDir?: string;
   force?: boolean;
   previewDrafts?: boolean;
+  /** Set in builds: fail when published pages or `.site` vanished (core's lossGuard). */
+  lossGuard?: "check";
   /** Memo lifetime in ms. Omit (build) → never expires; set in dev for freshness. */
   ttlMs?: number;
 }
@@ -45,6 +47,7 @@ export function sharedIntermediateKey(opts: SharedIntermediateOptions): string {
     cacheDir: opts.cacheDir,
     force: opts.force,
     previewDrafts: opts.previewDrafts,
+    lossGuard: opts.lossGuard,
   });
 }
 
@@ -70,6 +73,7 @@ async function defaultBuild(opts: SharedIntermediateOptions): Promise<Intermedia
     cacheDir: opts.cacheDir,
     force: opts.force,
     previewDrafts: opts.previewDrafts,
+    lossGuard: opts.lossGuard,
   });
 }
 

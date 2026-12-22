@@ -54,6 +54,10 @@ program
   .option("--export <file>", "Also write the full intermediate model (pages + structure) to <file>")
   .option("--force", "Ignore cache and refetch everything")
   .option("--concurrency <n>", "Parallel fetch concurrency", parseConcurrency)
+  .option(
+    "--accept-missing",
+    "Accept that previously published pages or the .site settings are gone, and build from here on",
+  )
   .action(
     async (opts: {
       config?: string;
@@ -61,6 +65,7 @@ program
       export?: string;
       force?: boolean;
       concurrency?: number;
+      acceptMissing?: boolean;
     }) => {
       await runFetch({
         cwd: process.cwd(),
@@ -69,6 +74,7 @@ program
         exportPath: opts.export,
         force: opts.force,
         concurrency: opts.concurrency,
+        acceptMissing: opts.acceptMissing,
       });
     },
   );

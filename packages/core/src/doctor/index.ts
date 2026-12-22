@@ -54,6 +54,7 @@ export async function runDoctor(opts: RunDoctorOptions): Promise<DoctorReport> {
       cacheDir: opts.cacheDir,
       force: opts.force,
       source: opts.source,
+      lossGuard: "check",
       onProgress,
     });
   } catch (err) {

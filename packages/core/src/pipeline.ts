@@ -3,6 +3,13 @@ import { dirname } from "node:path";
 import type { CosenseSiteConfig } from "./config";
 import { normalizeKey } from "./keys";
 import { parseSitePage, SiteConfigParseError } from "./parse/site-config";
+import {
+  createBaseline,
+  describeLosses,
+  findUnexplainedLosses,
+  readBaseline,
+  writeBaseline,
+} from "./publish/baseline";
 import { applyPublishRules } from "./publish/filter";
 import { resolveLinkData } from "./resolve/backlinks";
 import { assignDates } from "./resolve/dates";
@@ -37,7 +44,20 @@ export interface BuildIntermediateOptions {
    * leak. They still appear in `excluded` for doctor.
    */
   previewDrafts?: boolean;
+  /**
+   * Compare with what the last successful fetch published, and fail when pages
+   * or the `.site` settings disappeared without the author's doing (#261).
+   * - "check":  compare only (doctor, astro build).
+   * - "record": compare, then make this run the new baseline (fetch).
+   * - "accept": make this run the new baseline without comparing.
+   * Omitted (dev server): neither.
+   */
+  lossGuard?: LossGuard;
 }
+
+export type LossGuard = "check" | "record" | "accept";
+
+const DEFAULT_CACHE_DIR = ".cosense-cache";
 
 export type ProgressEvent =
   | { kind: "list"; total: number }
@@ -113,7 +133,7 @@ export async function buildIntermediate(opts: BuildIntermediateOptions): Promise
   // Separate the site-config page (if any) before the publish filter. It is
   // meta-data, never rendered as a route, and must not be dropped just because
   // it lacks a #publish tag.
-  const { structure, warnings, sitePageTitle } = extractStructure(
+  const { structure, warnings, sitePageTitle, parsed, error } = extractStructure(
     normalized,
     config.siteConfig.page,
     opts.onProgress,
@@ -127,6 +147,16 @@ export async function buildIntermediate(opts: BuildIntermediateOptions): Promise
     excluded.push({ title: sitePageTitle, reason: "site-config page" });
   }
   opts.onProgress?.({ kind: "publish", kept: kept.length, excluded: excluded.length });
+
+  const cacheDir = opts.cacheDir ?? DEFAULT_CACHE_DIR;
+  const baseline = createBaseline(config, kept, parsed);
+  if (opts.lossGuard === "check" || opts.lossGuard === "record") {
+    const previous = await readBaseline(cacheDir);
+    const losses = previous && findUnexplainedLosses(previous, baseline, normalized);
+    if (losses && (losses.siteConfig || losses.pages.length > 0)) {
+      throw new Error(describeLosses(losses, config.siteConfig.page, error));
+    }
+  }
 
   // Dev preview: also render the tag-excluded pages (drafts / not-yet-published),
   // flagged so the theme can badge them. They stay listed in `excluded` too.
@@ -167,7 +197,12 @@ export async function buildIntermediate(opts: BuildIntermediateOptions): Promise
     warnings: [...pipelineWarnings, ...warnings, ...dateWarnings],
   };
 
-  return intermediateDataSchema.parse(data);
+  const result = intermediateDataSchema.parse(data);
+  // Last, so a run that fails anywhere above leaves the old baseline in place.
+  if (opts.lossGuard === "record" || opts.lossGuard === "accept") {
+    await writeBaseline(cacheDir, baseline);
+  }
+  return result;
 }
 
 // Favicon precedence:
@@ -221,9 +256,16 @@ function extractStructure(
   normalized: CosenseSitePage[],
   sitePage: string | null,
   onProgress: BuildIntermediateOptions["onProgress"],
-): { structure: SiteStructure; warnings: string[]; sitePageTitle: string | null } {
+): {
+  structure: SiteStructure;
+  warnings: string[];
+  sitePageTitle: string | null;
+  /** Whether a site.yaml was found and parsed (false → structure is empty). */
+  parsed: boolean;
+  error?: string;
+} {
   if (!sitePage) {
-    return { structure: emptySiteStructure(), warnings: [], sitePageTitle: null };
+    return { structure: emptySiteStructure(), warnings: [], sitePageTitle: null, parsed: false };
   }
   // Match the `.site` page title case-insensitively (Cosense treats titles that
   // way). Downstream exclusion filters compare against sitePageTitle with `===`,
@@ -233,7 +275,12 @@ function extractStructure(
   const page = normalized.find((p) => normalizeKey(p.title) === sitePageKey);
   if (!page) {
     onProgress?.({ kind: "site-config", found: false, warnings: [] });
-    return { structure: emptySiteStructure(), warnings: [], sitePageTitle: sitePage };
+    return {
+      structure: emptySiteStructure(),
+      warnings: [],
+      sitePageTitle: sitePage,
+      parsed: false,
+    };
   }
   try {
     const result = parseSitePage(page);
@@ -241,7 +288,7 @@ function extractStructure(
     const warnings = result?.warnings ?? [];
     onProgress?.({ kind: "site-config", found: result !== null, warnings });
     for (const w of warnings) onProgress?.({ kind: "warn", message: w });
-    return { structure, warnings, sitePageTitle: page.title };
+    return { structure, warnings, sitePageTitle: page.title, parsed: result !== null };
   } catch (err) {
     if (err instanceof SiteConfigParseError) {
       const message = err.message;
@@ -253,6 +300,8 @@ function extractStructure(
         structure: emptySiteStructure(),
         warnings: [message],
         sitePageTitle: page.title,
+        parsed: false,
+        error: message,
       };
     }
     throw err;
@@ -262,7 +311,7 @@ function extractStructure(
 function defaultSource(config: CosenseSiteConfig, opts: BuildIntermediateOptions): SiteSource {
   const sourceOpts: CosenseSourceOptions = {
     project: config.source.project,
-    cacheDir: opts.cacheDir,
+    cacheDir: opts.cacheDir ?? DEFAULT_CACHE_DIR,
     force: opts.force,
   };
   return createCosenseSource(sourceOpts);

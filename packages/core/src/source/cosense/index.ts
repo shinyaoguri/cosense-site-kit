@@ -39,15 +39,7 @@ export function createCosenseSource(opts: CosenseSourceOptions): SiteSource & {
     async list({ signal, onWarn } = {}) {
       let refs: SourcePageRef[];
       try {
-        refs = [];
-        for await (const p of api.listAllPages(project, signal)) {
-          refs.push({
-            id: p.id,
-            title: p.title,
-            updated: p.updated,
-            sourceUrl: pageUrl(project, p.title),
-          });
-        }
+        refs = await listRefs(api, project, signal);
       } catch (err) {
         // A cancelled build must abort, never degrade. A 404 (no such project,
         // or private) or a malformed response is a misconfiguration the author
@@ -64,6 +56,18 @@ export function createCosenseSource(opts: CosenseSourceOptions): SiteSource & {
         return fallback;
       }
       degraded = false;
+      const last = (await cache.getLastList()) ?? [];
+      if (await findUnlisted(api, project, last, refs, signal)) {
+        // A deletion while the list was being paged shifts later pages up and
+        // out of the window we read, so look once more before giving up.
+        refs = await listRefs(api, project, signal);
+        const unlisted = await findUnlisted(api, project, last, refs, signal);
+        if (unlisted) {
+          throw new Error(
+            `page "${unlisted.title}" is missing from the Cosense page list but still exists. The Cosense API may have changed; stopping instead of publishing a site with missing pages. Try updating @cosense-site-kit/*, then building again.`,
+          );
+        }
+      }
       await cache.setLastList(refs);
       return refs;
     },
@@ -145,6 +149,49 @@ export function createCosenseSource(opts: CosenseSourceOptions): SiteSource & {
       return raw;
     },
   };
+}
+
+async function listRefs(
+  api: CosenseApi,
+  project: string,
+  signal?: AbortSignal,
+): Promise<SourcePageRef[]> {
+  const refs: SourcePageRef[] = [];
+  for await (const p of api.listAllPages(project, signal)) {
+    refs.push({
+      id: p.id,
+      title: p.title,
+      updated: p.updated,
+      sourceUrl: pageUrl(project, p.title),
+    });
+  }
+  return refs;
+}
+
+// A page of the previous list that the new one lacks although Cosense still
+// serves it, i.e. one the list lost rather than one the author deleted (#261).
+// This is the mirror of isStillListed: a page only counts as gone when the list
+// and the page endpoint agree. A deleted title that other pages link to answers
+// 200 with a placeholder (new id, `persistent: false`), so the status alone
+// doesn't tell. Costs one request per page deleted since the last build.
+async function findUnlisted(
+  api: CosenseApi,
+  project: string,
+  last: readonly SourcePageRef[],
+  refs: readonly SourcePageRef[],
+  signal?: AbortSignal,
+): Promise<SourcePageRef | null> {
+  const listed = new Set(refs.map((r) => r.id));
+  for (const ref of last) {
+    if (listed.has(ref.id)) continue;
+    try {
+      const page = await api.getPage(project, ref.title, signal);
+      if (page.id === ref.id && page.persistent !== false) return ref;
+    } catch (err) {
+      if (!(err instanceof CosenseApiError && err.status === 404)) throw err;
+    }
+  }
+  return null;
 }
 
 // Whether the page a 404 was returned for still exists, going by a fresh list.

@@ -96,9 +96,10 @@ export interface CosenseIntegrationOptions {
 //   4. Wires redirects from .site into Astro's `redirects` config.
 //   5. Writes baseline security headers to dist/_headers (see headers.ts).
 //
-// Pipeline failure does not crash Astro — site/base are still set, structure
-// falls back to empty defaults, and redirects are silently skipped so the dev
-// server can come up even when Cosense is offline.
+// In dev, pipeline failure does not crash Astro — site/base are still set,
+// structure falls back to empty defaults, and redirects are silently skipped so
+// the server can come up even when Cosense is offline. `astro build` fails
+// instead: the same fallback would publish a site without its nav and home.
 
 const SITE_VIRTUAL_ID = "virtual:cosense-site-kit/site";
 const SITE_VIRTUAL_RESOLVED = `\0${SITE_VIRTUAL_ID}`;
@@ -173,7 +174,7 @@ export default function cosense(opts: CosenseIntegrationOptions = {}): AstroInte
         // The virtual:cosense-site-kit/structure module needs a SiteStructure
         // at module-load time. We compute it eagerly here (memoed across the
         // process) so dev-mode reloads see fresh data without an extra fetch.
-        // Empty fallback keeps the dev server alive when Cosense is offline.
+        // In dev, an empty fallback keeps the server alive when Cosense is offline.
         let structure: SiteStructure = emptySiteStructure();
         let icon: string | undefined;
         try {
@@ -183,11 +184,16 @@ export default function cosense(opts: CosenseIntegrationOptions = {}): AstroInte
             cacheDir: opts.cacheDir,
             force: opts.force,
             previewDrafts,
+            lossGuard: isDev ? undefined : "check",
             ttlMs: isDev ? DEV_TTL_MS : undefined,
           });
           structure = data.structure;
           icon = data.site.icon;
         } catch (err) {
+          // The pages loader runs its own pipeline (separate module realm), so
+          // it can succeed where this run failed — and a build that went on
+          // here would publish those pages without nav, home or redirects.
+          if (command === "build") throw err;
           const msg = err instanceof Error ? err.message : String(err);
           warn(`cosense: pipeline failed (${msg}); using empty structure`);
         }

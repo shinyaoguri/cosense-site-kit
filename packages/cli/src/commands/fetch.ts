@@ -18,6 +18,8 @@ export interface FetchOptions {
   exportPath?: string;
   force?: boolean;
   concurrency?: number;
+  /** Make this run the new baseline even if pages or `.site` disappeared (#261). */
+  acceptMissing?: boolean;
   /** Defaults to process.env; injectable for tests. */
   env?: Env;
 }
@@ -60,6 +62,7 @@ export async function runFetch(opts: FetchOptions): Promise<void> {
       cacheDir,
       force: opts.force,
       concurrency: opts.concurrency,
+      lossGuard: opts.acceptMissing ? "accept" : "record",
       onProgress: (e) => {
         switch (e.kind) {
           case "list":
