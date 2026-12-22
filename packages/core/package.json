@@ -32,7 +32,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@progfay/scrapbox-parser": "^10.0.0",
+    "@progfay/scrapbox-parser": "10.1.1",
     "c12": "^3.3.4",
     "yaml": "^2.9.1",
     "zod": "^4.6.5"
