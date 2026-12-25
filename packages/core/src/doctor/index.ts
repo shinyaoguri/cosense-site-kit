@@ -320,15 +320,19 @@ function collectMissingLinks(data: IntermediateData): {
   return { unpublished, uncreated };
 }
 
+// Every target, sorted, with its sources sorted too. data.pages follows
+// Cosense's list order, which changes whenever any page is edited, and the CLI
+// hashes these details to recognize a problem it already reported — so neither
+// that order nor a cut-off may show through here (#249). Limiting how many are
+// shown is the renderers' job.
 function linkDetails(targets: LinkTargets): string[] {
-  return Array.from(targets.entries())
-    .slice(0, 8)
-    .map(
-      ([target, sources]) =>
-        `"${target}" referenced by ${sources.length} page(s)${
-          sources.length <= 3 ? ` (${sources.map((s) => `"${s}"`).join(", ")})` : ""
-        }`,
-    );
+  return Array.from(targets.keys())
+    .sort()
+    .map((target) => {
+      const sources = [...(targets.get(target) ?? [])].sort();
+      const names = sources.length <= 3 ? ` (${sources.map((s) => `"${s}"`).join(", ")})` : "";
+      return `"${target}" referenced by ${sources.length} page(s)${names}`;
+    });
 }
 
 // A link to a page that exists on Cosense but isn't published works there and
