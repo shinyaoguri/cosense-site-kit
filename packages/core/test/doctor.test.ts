@@ -187,6 +187,52 @@ describe("runDoctor", () => {
     expect(check.details?.join(" ")).toContain("Secret");
   });
 
+  // Cosense lists pages by last edit, so editing any page reorders them. notify
+  // hashes these details to tell a new problem from one it already reported, so
+  // the same set of links must give the same details in any page order (#249).
+  describe("link details do not depend on the page order", () => {
+    const secrets = Array.from({ length: 12 }, (_, i) => `Secret ${String(i).padStart(2, "0")}`);
+    const unpublished = secrets.map((title, i) => rawPage({ id: `s${i}`, title, text: title }));
+    const linking = (id: string, title: string, targets: string[]) =>
+      rawPage({
+        id,
+        title,
+        text: [title, "#publish", ...targets.map((t) => `[${t}]`)].join("\n"),
+      });
+    const linkDetails = async (raws: SourcePageRaw[], name = "Internal page links resolve") =>
+      find(await runDoctor({ config: baseConfig(), source: stubSource(raws) }), name).details;
+
+    it("lists every link target, in the same order", async () => {
+      const a = linking("a", "A", secrets.slice(0, 6));
+      const b = linking("b", "B", secrets.slice(6));
+      const details = await linkDetails([a, b, ...unpublished]);
+      expect(details).toHaveLength(12);
+      expect(await linkDetails([b, a, ...unpublished])).toEqual(details);
+    });
+
+    it("names the referencing pages in the same order", async () => {
+      const a = linking("a", "A", ["Secret 00"]);
+      const b = linking("b", "B", ["Secret 00"]);
+      const expected = ['"Secret 00" referenced by 2 page(s) ("A", "B")'];
+      expect(await linkDetails([a, b, ...unpublished])).toEqual(expected);
+      expect(await linkDetails([b, a, ...unpublished])).toEqual(expected);
+    });
+
+    it("still changes when a link target past the first few is added", async () => {
+      const before = await linkDetails([linking("a", "A", secrets.slice(0, 11)), ...unpublished]);
+      const after = await linkDetails([linking("a", "A", secrets), ...unpublished]);
+      expect(after).not.toEqual(before);
+    });
+
+    it("applies to links to uncreated pages too", async () => {
+      const a = linking("a", "A", secrets.slice(0, 6));
+      const b = linking("b", "B", secrets.slice(6));
+      const details = await linkDetails([a, b], "Links to uncreated pages");
+      expect(details).toHaveLength(12);
+      expect(await linkDetails([b, a], "Links to uncreated pages")).toEqual(details);
+    });
+  });
+
   it("does not warn about links to pages that don't exist on Cosense (lists them as info)", async () => {
     // Linking a not-yet-written page is ordinary Cosense style, and the theme
     // renders it as plain text, so it is not something to alert the owner about.
