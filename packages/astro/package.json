@@ -34,7 +34,7 @@
     "@cosense-site-kit/core": "^0.4.11"
   },
   "devDependencies": {
-    "astro": "^7.5.2",
+    "astro": "^7.5.3",
     "tsup": "^9.0.0",
     "typescript": "^5.7.2"
   },
