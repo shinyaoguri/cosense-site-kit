@@ -33,7 +33,7 @@
   `release.yml` に紐づく（npmjs.com 側で trusted publisher 設定済みであることが前提）。
 - changeset は自動では付かない。忘れると main にはマージできるが**公開されない**。これを機械的に
   拾うため `.githooks/pre-push` で「`packages/*/src` を触ったのに changeset が無い push」を止めている
-  （逃げ道は `--no-verify`）。
+  （公開しない変更は空の changeset `npx changeset --empty` で通す）。
 - バージョン番号の意味が semver の一般的な期待からずれる（新機能が patch で出る）。1.0 到達時に
   この方針は見直す。
 - `ci.yml` は `release.yml` を実行しないので、リリース経路の破損は CI では緑のまま通る。
