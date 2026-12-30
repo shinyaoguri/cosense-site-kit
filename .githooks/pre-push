@@ -5,7 +5,7 @@
 #   .changeset/*.md  →  you almost certainly forgot `npx changeset`.
 #
 # Escape hatch (docs / tests / CI / internal-only changes that don't publish):
-#   git push --no-verify
+#   npx changeset --empty   (adds an empty changeset; no release)
 #
 # Activated by `core.hooksPath=.githooks` (set by the root package.json
 # `prepare` script on `npm install`).
@@ -46,7 +46,7 @@ if [ -n "$has_pkg" ] && [ -z "$has_changeset" ]; then
   echo "" >&2
   echo "✖ pre-push: packages/* を変更していますが changeset がありません。" >&2
   echo "  リリースする変更なら:  npx changeset   (pre-1.0 は patch 推奨) → commit → push" >&2
-  echo "  公開不要（docs / テスト / 内部のみ）なら:  git push --no-verify" >&2
+  echo "  公開不要（docs / テスト / 内部のみ）なら:  npx changeset --empty → commit → push" >&2
   echo "" >&2
   exit 1
 fi

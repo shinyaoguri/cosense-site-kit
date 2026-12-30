@@ -56,8 +56,8 @@ CI (`ci.yml`) の `check` ジョブがこの 4 つを順に流す。**PR で走�
 - **`npm run build` を忘れると `site/` の確認が古い dist で行われる**。テーマを直したのに
   反映されないときはまずこれ。
 - **pre-push hook が changeset を強制する**。`packages/*/src/**` か `packages/*/package.json` を
-  変更して `.changeset/*.md` を足していないと push が止まる。docs・CI・テストだけの変更なら
-  `git push --no-verify` が正しい逃げ道（`.githooks/pre-push`）。
+  変更して `.changeset/*.md` を足していないと push が止まる。公開しない変更（テスト・内部だけ）なら
+  `npx changeset --empty` で空の changeset を足す（`.githooks/pre-push`。検査を迂回しない）。
 - **pre-1.0 の caret は minor を拾わない**。`^0.2.x` は `0.3.0` を取り込まないので、消費側へ届けたい
   変更は新機能でも patch bump にする（[ADR 0004](docs/decisions/0004-changesets-with-npm-trusted-publishing.md)）。
 - **リリースは `npm publish` を手で叩かない**。changeset を書いて main に入れ、自動で開く
